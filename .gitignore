@@ -1,0 +1,16 @@
+**/build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.jks
+__pycache__/
+android/app/src/main/assets/modelos/
+impresion/*.zip
+.superpowers/
+copias-sofia/
+voces-candidatas/
+muestras-voz/
+*.keystore
+/build/
+historico/

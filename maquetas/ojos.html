@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ojos de Sofía · maqueta</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111418; color: #d8dde3; font: 15px/1.4 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 16px; color: #8b95a1; }
+  .movil { background: #2a2e34; border-radius: 34px; padding: 18px 26px; box-shadow: 0 10px 40px #0008; }
+  canvas { display: block; width: 100%; aspect-ratio: 1640 / 720; background: #000; border-radius: 10px; cursor: crosshair; }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  .fila b { width: 70px; color: #8b95a1; font-weight: 600; }
+  button { background: #1d2228; color: #d8dde3; border: 1px solid #333a42; border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #5a6470; }
+  button.on { background: #e8edf2; color: #111; border-color: #e8edf2; }
+  .punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .nota { margin-top: 14px; color: #8b95a1; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ojos de Sofía: tres estilos</h1>
+  <p class="sub">Elige estilo y estado. Mueve el ratón sobre la pantalla y los ojos te siguen, como harán con la cámara. Si no tocas nada, va cambiando de estado sola.</p>
+  <div class="movil"><canvas id="c" width="1640" height="720"></canvas></div>
+  <div class="fila" id="estilos"><b>Estilo</b></div>
+  <div class="fila" id="estados"><b>Estado</b></div>
+  <p class="nota">Maqueta para decidir el aspecto. No es la app: cuando elijas, se pasa al Redmi.</p>
+</main>
+<script>
+const W = 1640, H = 720, cv = document.getElementById("c"), g = cv.getContext("2d");
+
+// ----- estados: color y forma. Todo lo numérico se mueve con muelles -----
+const ESTADOS = {
+  reposo:     { nombre: "Reposo",      color: "#4fb8ff", iris: 1.00, pupila: 0.42, arriba: 0.08, inclina: 0,   abajo: 0.00, ceja: 0,   cejaY: 0,   alto: 1.00, ancho: 1.00, mirada: null },
+  escucha:    { nombre: "Escuchando",  color: "#35e0a1", iris: 1.08, pupila: 0.55, arriba: 0.00, inclina: 0,   abajo: 0.00, ceja: -4,  cejaY: -14, alto: 1.10, ancho: 1.04, mirada: null, ladea: 6 },
+  piensa:     { nombre: "Pensando",    color: "#a77bff", iris: 0.95, pupila: 0.36, arriba: 0.22, inclina: 6,   abajo: 0.05, ceja: 8,   cejaY: -6,  alto: 0.92, ancho: 1.00, mirada: [0.75, -0.8] },
+  habla:      { nombre: "Hablando",    color: "#ffb347", iris: 1.00, pupila: 0.44, arriba: 0.06, inclina: 0,   abajo: 0.16, ceja: -2,  cejaY: -4,  alto: 0.96, ancho: 1.00, mirada: null },
+  contento:   { nombre: "Contenta",    color: "#ff7eb6", iris: 1.04, pupila: 0.48, arriba: 0.00, inclina: 0,   abajo: 0.46, ceja: -6,  cejaY: -12, alto: 1.00, ancho: 1.04, mirada: null },
+  duda:       { nombre: "No entiende", color: "#ffd84a", iris: 0.96, pupila: 0.40, arriba: 0.16, inclina: -4,  abajo: 0.00, ceja: 10,  cejaY: -8,  alto: 0.94, ancho: 1.00, mirada: [-0.3, 0.1], desnivel: 26 },
+  fallo:      { nombre: "Fallo",       color: "#ff5a4f", iris: 0.92, pupila: 0.34, arriba: 0.30, inclina: -14, abajo: 0.00, ceja: -14, cejaY: 6,   alto: 0.90, ancho: 1.00, mirada: null },
+  sinpc:      { nombre: "Sin PC",      color: "#8a929c", iris: 0.90, pupila: 0.30, arriba: 0.34, inclina: 8,   abajo: 0.00, ceja: 10,  cejaY: 8,   alto: 0.85, ancho: 1.00, mirada: [0, 0.5] },
+  dormida:    { nombre: "Dormida",     color: "#2b5f7a", iris: 0.90, pupila: 0.30, arriba: 0.94, inclina: 0,   abajo: 0.04, ceja: 0,   cejaY: 10,  alto: 0.80, ancho: 1.02, mirada: [0, 0.4] },
+};
+const ESTILOS = {
+  dibujo: "Dibujo animado",
+  realista: "Ojo con blanco",
+  neon: "Neón (como el panel del PC)",
+};
+let estilo = "dibujo", estado = "reposo", manual = 0;
+
+// ----- botones -----
+function botones(id, lista, actual, alElegir) {
+  const fila = document.getElementById(id);
+  for (const [k, v] of Object.entries(lista)) {
+    const b = document.createElement("button");
+    b.dataset.k = k;
+    b.innerHTML = (id === "estados" ? `<span class="punto" style="background:${v.color}"></span>${v.nombre}` : v);
+    b.onclick = () => { alElegir(k); manual = performance.now(); pintarBotones(); };
+    fila.appendChild(b);
+  }
+}
+function pintarBotones() {
+  document.querySelectorAll("#estilos button").forEach(b => b.classList.toggle("on", b.dataset.k === estilo));
+  document.querySelectorAll("#estados button").forEach(b => b.classList.toggle("on", b.dataset.k === estado));
+}
+botones("estilos", ESTILOS, estilo, k => estilo = k);
+botones("estados", ESTADOS, estado, k => estado = k);
+pintarBotones();
+
+// ----- mirada con el ratón -----
+let raton = null;
+cv.addEventListener("mousemove", e => { const r = cv.getBoundingClientRect(); raton = [((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1]; });
+cv.addEventListener("mouseleave", () => raton = null);
+
+// ----- muelles -----
+const CLAVES = ["iris", "pupila", "arriba", "inclina", "abajo", "ceja", "cejaY", "alto", "ancho", "mx", "my", "ladea", "desnivel", "r", "g", "b"];
+const val = {}, vel = {};
+function hex(c) { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function metas() {
+  const s = ESTADOS[estado], [r, gg, b] = hex(s.color);
+  const m = s.mirada || raton || micro;
+  return { iris: s.iris, pupila: s.pupila, arriba: s.arriba, inclina: s.inclina, abajo: s.abajo, ceja: s.ceja, cejaY: s.cejaY,
+           alto: s.alto, ancho: s.ancho, mx: m[0], my: m[1], ladea: s.ladea || 0, desnivel: s.desnivel || 0, r, g: gg, b };
+}
+let micro = [0, 0], proximoMicro = 0;
+{ const m = metas(); for (const k of CLAVES) { val[k] = m[k]; vel[k] = 0; } }
+function muelle(dt) {
+  const m = metas(), F = 16;
+  for (const k of CLAVES) {
+    const d = val[k] - m[k], e = Math.exp(-F * dt), q = (vel[k] + F * d) * dt;
+    vel[k] = (vel[k] - F * q) * e; val[k] = m[k] + (d + q) * e;
+  }
+}
+
+// ----- parpadeo y "voz" simulada -----
+let proximoParpadeo = 1500, parpadeoDesde = -1;
+function apertura(t) {
+  if (estado === "dormida") return 1;
+  if (parpadeoDesde < 0 && t > proximoParpadeo) parpadeoDesde = t;
+  if (parpadeoDesde >= 0) {
+    const p = (t - parpadeoDesde) / 170;
+    if (p >= 1) { parpadeoDesde = -1; proximoParpadeo = t + 2500 + Math.random() * 4000; if (Math.random() < 0.2) proximoParpadeo = t + 220; return 1; }
+    return Math.max(0.04, Math.abs(1 - 2 * p));
+  }
+  return 1;
+}
+function voz(t) {
+  if (estado !== "habla" && estado !== "escucha") return 0;
+  const s = Math.sin(t / 90) * 0.5 + Math.sin(t / 37) * 0.3 + Math.sin(t / 211) * 0.4;
+  const silaba = Math.max(0, Math.sin(t / 140)) ** 2;
+  return Math.max(0, Math.min(1, 0.25 + 0.45 * s * silaba + 0.3 * silaba));
+}
+
+// ----- dibujo -----
+function rgba(a) { return `rgba(${val.r | 0},${val.g | 0},${val.b | 0},${a})`; }
+function claro(f, a = 1) { return `rgba(${Math.min(255, val.r + (255 - val.r) * f) | 0},${Math.min(255, val.g + (255 - val.g) * f) | 0},${Math.min(255, val.b + (255 - val.b) * f) | 0},${a})`; }
+function oscuro(f, a = 1) { return `rgba(${val.r * f | 0},${val.g * f | 0},${val.b * f | 0},${a})`; }
+
+function formaOjo(cx, cy, w, h) {           // óvalo algo cuadrado, como una gota tumbada
+  g.beginPath();
+  g.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
+}
+
+function ojo(t, lado, abre, nivel) {
+  const base = 410, fw = estilo === "realista" ? 1.15 : estilo === "dibujo" ? 0.9 : 1, fh = estilo === "dibujo" ? 1.12 : 1;
+  const w = base * val.ancho * fw;
+  const h = base * fh * val.alto * (1 + (estado === "escucha" ? 0.06 * nivel : 0)) * abre;
+  const cx = W / 2 + lado * 400 + val.mx * 70;
+  const cy = H / 2 + val.my * 45 + lado * (val.ladea + val.desnivel * 0.5) + Math.sin(t / 900) * 4;
+  const ix = cx + val.mx * w * 0.16, iy = cy + val.my * h * 0.12;   // el iris se mueve dentro del ojo
+  const R = base * 0.30 * val.iris * (estado === "escucha" ? 1 + 0.08 * nivel : 1);
+  const P = R * (val.pupila + (estado === "habla" ? 0.06 * nivel : 0));
+
+  g.save();
+  formaOjo(cx, cy, w, Math.max(2, h));
+  g.clip();
+
+  if (estilo === "dibujo") {
+    g.fillStyle = oscuro(0.16); g.fillRect(cx - w, cy - h, w * 2, h * 2);
+    let gr = g.createRadialGradient(ix, iy, R * 0.2, ix, iy, R * 1.05);
+    gr.addColorStop(0, claro(0.55)); gr.addColorStop(0.55, rgba(1)); gr.addColorStop(1, oscuro(0.55));
+    g.fillStyle = gr; g.beginPath(); g.arc(ix, iy, R * 1.05, 0, 7); g.fill();
+    g.fillStyle = "#05070a"; g.beginPath(); g.arc(ix, iy, P, 0, 7); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.95)"; g.beginPath(); g.ellipse(ix - R * 0.38, iy - R * 0.42, R * 0.22, R * 0.17, -0.5, 0, 7); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.6)"; g.beginPath(); g.arc(ix + R * 0.35, iy + R * 0.32, R * 0.08, 0, 7); g.fill();
+  } else if (estilo === "realista") {
+    let gr = g.createRadialGradient(cx, cy, w * 0.1, cx, cy, w * 0.6);
+    gr.addColorStop(0, "#f4f6f8"); gr.addColorStop(1, "#b9c0c8");
+    g.fillStyle = gr; g.fillRect(cx - w, cy - h, w * 2, h * 2);
+    gr = g.createRadialGradient(ix, iy, P * 0.8, ix, iy, R);
+    gr.addColorStop(0, claro(0.35)); gr.addColorStop(0.7, rgba(1)); gr.addColorStop(1, oscuro(0.35));
+    g.fillStyle = gr; g.beginPath(); g.arc(ix, iy, R, 0, 7); g.fill();
+    g.strokeStyle = oscuro(0.45, 0.55); g.lineWidth = 2;        // fibras del iris
+    for (let i = 0; i < 48; i++) {
+      const a = i / 48 * Math.PI * 2 + Math.sin(i * 7.3) * 0.05, r1 = P * 1.15, r2 = R * (0.86 + 0.1 * Math.sin(i * 3.1));
+      g.beginPath(); g.moveTo(ix + Math.cos(a) * r1, iy + Math.sin(a) * r1); g.lineTo(ix + Math.cos(a) * r2, iy + Math.sin(a) * r2); g.stroke();
+    }
+    g.strokeStyle = oscuro(0.3); g.lineWidth = 6; g.beginPath(); g.arc(ix, iy, R - 3, 0, 7); g.stroke();
+    g.fillStyle = "#06080a"; g.beginPath(); g.arc(ix, iy, P, 0, 7); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.ellipse(ix - R * 0.35, iy - R * 0.38, R * 0.16, R * 0.12, -0.5, 0, 7); g.fill();
+    g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(cx - w, cy - h / 2, w * 2, h * 0.14);     // sombra del párpado
+  } else {
+    g.fillStyle = "#000"; g.fillRect(cx - w, cy - h, w * 2, h * 2);
+    g.shadowColor = rgba(1); g.shadowBlur = 30;
+    g.strokeStyle = rgba(0.95); g.lineWidth = 7;
+    g.beginPath(); g.arc(ix, iy, R * 1.12, 0, 7); g.stroke();
+    // aro de segmentos: gira deprisa pensando, late escuchando
+    const segs = 24, giro = estado === "piensa" ? t / 400 : t / 4000, rr = R * (0.86 + (estado === "escucha" ? 0.08 * nivel : 0));
+    g.lineWidth = 10;
+    for (let i = 0; i < segs; i++) {
+      const a = giro + i / segs * Math.PI * 2;
+      const on = estado === "piensa" ? (i + Math.floor(t / 80)) % 6 < 3 : true;
+      g.strokeStyle = rgba(on ? 0.9 : 0.15);
+      g.beginPath(); g.arc(ix, iy, rr, a, a + Math.PI * 2 / segs * 0.6); g.stroke();
+    }
+    g.shadowBlur = 50;
+    const gr = g.createRadialGradient(ix, iy, 0, ix, iy, P * 1.4);
+    gr.addColorStop(0, "#fff"); gr.addColorStop(0.35, claro(0.4)); gr.addColorStop(1, rgba(0));
+    g.fillStyle = gr; g.beginPath(); g.arc(ix, iy, P * 1.4, 0, 7); g.fill();
+    g.shadowBlur = 0;
+  }
+
+  if (estilo !== "neon" && h > 6) {         // borde suave, dentro del ojo para que los párpados lo tapen
+    formaOjo(cx, cy, w, h); g.strokeStyle = estilo === "realista" ? "rgba(0,0,0,0.5)" : rgba(0.35); g.lineWidth = 8; g.stroke();
+  }
+  // párpado de arriba (inclinado) y de abajo (sonrisa)
+  g.fillStyle = "#000";
+  g.save();
+  g.translate(cx, cy - h / 2 + h * val.arriba);
+  g.rotate((val.inclina * lado) * Math.PI / 180);
+  g.fillRect(-w, -h * 2, w * 2, h * 2);
+  g.restore();
+  if (val.abajo > 0.01) {
+    g.beginPath();
+    g.ellipse(cx, cy + h / 2 + h * (0.9 - val.abajo), w * 1.1, h * 0.95, 0, 0, 7);
+    g.fill();
+  }
+  g.restore();
+
+
+  // ceja
+  const cejaY = cy - base * fh * val.alto / 2 - 40 + val.cejaY;
+  g.save();
+  g.translate(cx, cejaY);
+  g.rotate((val.ceja * -lado) * Math.PI / 180);
+  g.strokeStyle = estilo === "realista" ? "#3a3f46" : rgba(estilo === "neon" ? 0.9 : 0.8);
+  if (estilo === "neon") { g.shadowColor = rgba(1); g.shadowBlur = 20; }
+  g.lineWidth = 16; g.lineCap = "round";
+  g.beginPath(); g.moveTo(-w * 0.36, 8); g.quadraticCurveTo(0, -12, w * 0.36, 8); g.stroke();
+  g.restore();
+}
+
+function puntosPensando(t) {
+  if (estado !== "piensa") return;
+  for (let i = 0; i < 3; i++) {
+    const a = Math.max(0, Math.sin(t / 250 - i * 0.9));
+    g.fillStyle = rgba(0.25 + 0.75 * a);
+    g.beginPath(); g.arc(W / 2 - 40 + i * 40, H - 36 - a * 8, 11, 0, 7); g.fill();
+  }
+}
+function ondaVoz(t, nivel) {
+  if (estado !== "habla" && estado !== "escucha") return;
+  g.strokeStyle = rgba(0.8); g.lineWidth = 5; g.lineCap = "round";
+  g.beginPath();
+  for (let x = -160; x <= 160; x += 8) {
+    const y = Math.sin(x / 18 + t / 90) * 26 * nivel * Math.cos(x / 160 * Math.PI / 2);
+    x === -160 ? g.moveTo(W / 2 + x, H - 36 + y) : g.lineTo(W / 2 + x, H - 36 + y);
+  }
+  g.stroke();
+}
+
+// ----- bucle -----
+const RONDA = ["reposo", "escucha", "piensa", "habla", "contento", "reposo", "duda", "dormida"];
+let antes = performance.now(), ronda = 0, cambio = 0;
+function cuadro(t) {
+  const dt = Math.min(0.05, (t - antes) / 1000); antes = t;
+  if (t - manual > 12000 && t - cambio > 3200) { ronda = (ronda + 1) % RONDA.length; estado = RONDA[ronda]; cambio = t; pintarBotones(); }
+  if (t > proximoMicro) { micro = [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.35]; proximoMicro = t + 900 + Math.random() * 2200; }
+  muelle(dt);
+  const nivel = voz(t), abre = apertura(t);
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  ojo(t, -1, abre, nivel); ojo(t, 1, abre, nivel);
+  puntosPensando(t); ondaVoz(t, nivel);
+  requestAnimationFrame(cuadro);
+}
+requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>

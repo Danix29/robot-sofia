@@ -1,0 +1,54 @@
+﻿carpeta;pieza;unidades;material;paredes;relleno;soportes;largo;ancho;alto;cm3;malla;gramos_unidad;horas_unidad
+1-PRUEBAS;prueba_encajes;1;PETG;4;30;no;96.0;46.0;10.0;15.7;ok;14.9;1.24
+1-PRUEBAS;prueba_laser;1;PETG;4;30;no;82.5;83.2;10.0;6.4;ok;8.2;0.76
+1-PRUEBAS;prueba_marco_redmi_izquierda;1;PETG;3;15;no;90.5;87.0;4.0;3.1;ok;3.8;0.19
+1-PRUEBAS;prueba_marco_redmi_derecha;1;PETG;3;15;no;90.5;87.0;4.0;3.1;ok;3.8;0.19
+2-BASE;soporte_motor_izquierdo;1;PETG;4;40;no;50.0;31.0;26.0;8.7;ok;9.5;0.93
+2-BASE;soporte_motor_derecho;1;PETG;4;40;no;50.0;31.0;26.0;8.7;ok;9.5;0.93
+2-BASE;torreta_rueda;1;PETG;4;30;si;77.5;73.6;29.2;36.6;ok;38.0;3.15
+2-BASE;horquilla_rueda;1;PETG;4;40;no;31.0;26.0;35.0;7.3;ok;8.2;1.08
+2-BASE;rueda_giratoria;1;PETG;4;30;no;40.0;40.0;14.0;17.2;ok;11.1;0.8
+2-BASE;patin;4;PETG;4;40;no;30.0;18.0;12.0;3.2;ok;4.1;0.39
+2-BASE;soporte_sensor;4;PETG;3;30;no;12.0;27.0;10.0;2.2;ok;2.9;0.38
+2-BASE;soporte_sensor_lado_izquierdo;1;PETG;3;30;no;24.4;18.0;16.4;3.6;ok;3.9;0.35
+2-BASE;soporte_sensor_lado_derecho;1;PETG;3;30;no;24.4;18.0;16.4;3.6;ok;3.9;0.35
+2-BASE;bandeja_bateria;1;PETG;3;25;no;102.5;120.0;14.0;28.6;ok;32.8;2.03
+2-BASE;pata_bateria;2;PETG;4;40;no;9.0;9.0;30.0;1.8;ok;2.2;0.36
+2-BASE;faldon_delantero;1;PETG blanco;3;15;si;42.4;153.6;56.4;35.1;ok;42.3;3.21
+2-BASE;faldon_izquierdo;1;PETG blanco;3;15;si;153.6;39.3;56.4;26.8;ok;33.8;1.96
+2-BASE;faldon_trasero;1;PETG blanco;3;15;si;37.4;153.6;56.4;28.4;ok;35.3;2.42
+2-BASE;faldon_derecho;1;PETG blanco;3;15;si;153.6;39.3;56.4;26.9;ok;32.7;1.84
+2-BASE;tapa_puertos_base;1;PETG blanco;3;15;no;6.2;60.8;30.0;3.3;ok;4.1;0.34
+2-BASE;parachoques_izquierdo;1;PETG negro;3;20;no;84.8;115.5;20.0;6.5;ok;8.1;0.51
+2-BASE;parachoques_derecho;1;PETG negro;3;20;no;84.8;107.3;20.0;6.3;ok;7.9;0.45
+2-BASE;soporte_final_carrera;3;PETG;4;40;no;24.0;16.0;22.0;2.7;ok;3.2;0.32
+2-BASE;soporte_ultrasonidos;2;PETG;3;15;no;48.0;23.0;5.0;2.5;ok;2.7;0.18
+2-BASE;puente;1;PETG blanco;4;20;no;159.2;172.0;48.0;116.3;ok;101.2;8.21
+2-BASE;pedestal_cuello;1;PETG blanco;4;30;no;86.0;86.0;28.8;46.1;ok;43.5;2.68
+2-BASE;horquilla_cuello;1;PETG;4;40;si;70.0;71.6;69.0;25.3;ok;29.6;2.67
+2-BASE/cama-de-220-o-mas;suelo_entero;1;PETG;4;30;no;210.4;191.1;4.0;94.1;ok;83.9;6.89
+2-BASE/cama-de-220-o-mas;tapa_entera;1;PETG blanco;4;20;no;216.0;216.0;12.0;123.0;ok;104.8;6.97
+2-BASE/cama-menor-de-220;suelo_delante;1;PETG;4;30;no;105.2;148.6;4.0;32.3;ok;30.2;2.85
+2-BASE/cama-menor-de-220;suelo_izquierda;1;PETG;4;30;no;148.6;95.6;4.0;20.8;ok;19.0;1.4
+2-BASE/cama-menor-de-220;suelo_detras;1;PETG;4;30;no;105.2;148.6;4.0;19.3;ok;18.9;1.53
+2-BASE/cama-menor-de-220;suelo_derecha;1;PETG;4;30;no;148.6;95.6;4.0;20.8;ok;19.0;1.4
+2-BASE/cama-menor-de-220;tapa_delante;1;PETG blanco;4;20;no;81.5;152.6;12.0;29.1;ok;24.4;1.71
+2-BASE/cama-menor-de-220;tapa_izquierda;1;PETG blanco;4;20;no;152.6;83.9;12.0;30.9;ok;28.2;1.89
+2-BASE/cama-menor-de-220;tapa_detras;1;PETG blanco;4;20;no;84.0;152.6;12.0;31.5;ok;26.3;1.78
+2-BASE/cama-menor-de-220;tapa_derecha;1;PETG blanco;4;20;no;152.6;83.9;12.0;30.7;ok;27.9;1.81
+2-BASE/cama-menor-de-220;pletina_union;8;PETG;4;100;no;38.0;14.0;4.0;2.0;ok;2.5;0.19
+3-CABEZA-RASPBERRY;cabeza_frente;1;PETG blanco;3;15;si;94.0;140.0;59.0;78.0;ok;129.1;8.97
+3-CABEZA-RASPBERRY;cabeza_trasera;1;PETG blanco;3;15;si;93.6;140.0;34.0;45.4;ok;77.5;7.41
+3-CABEZA-RASPBERRY;puente_cabeza;1;PETG;4;40;no;40.0;82.0;45.0;15.9;ok;17.7;1.63
+3-CABEZA-RASPBERRY;barra_ojos;1;PETG;4;40;no;39.0;108.0;4.0;5.5;ok;6.1;0.44
+3-CABEZA-RASPBERRY;brida_camara;1;PETG;4;40;no;28.0;42.0;3.0;3.0;ok;3.4;0.29
+3-CABEZA-RASPBERRY;tapa_puertos_cabeza;1;PETG blanco;3;15;si;19.7;72.0;4.4;4.3;ok;4.3;0.32
+3-CABEZA-RASPBERRY;aro_altavoz;1;PETG;3;15;no;46.0;46.0;7.0;3.1;ok;3.9;0.2
+3-CABEZA-RASPBERRY;tapon_camara;1;PETG;3;30;no;25.0;25.0;10.2;2.4;ok;2.2;0.18
+4-CABEZA-REDMI-A5;carcasa_izquierda;1;PETG blanco;3;15;si;57.8;96.0;101.9;67.4;ok;109.0;7.32
+4-CABEZA-REDMI-A5;carcasa_derecha;1;PETG blanco;3;15;si;57.8;96.0;101.9;67.4;ok;110.7;7.43
+4-CABEZA-REDMI-A5;marco_izquierdo;1;PETG negro;4;40;no;96.0;100.2;3.1;9.9;ok;11.1;0.72
+4-CABEZA-REDMI-A5;marco_derecho;1;PETG negro;4;40;no;96.0;100.2;3.1;9.9;ok;11.1;0.72
+4-CABEZA-REDMI-A5;puente_cabeza_redmi;1;PETG;4;40;no;24.0;82.0;45.0;11.3;ok;13.2;1.32
+5-BASE-DE-CARGA;cargador_suelo;1;PETG;3;15;no;128.0;124.0;10.0;69.2;ok;49.1;3.08
+5-BASE-DE-CARGA;cargador_pared;1;PETG;3;15;no;32.0;124.0;135.0;88.7;ok;80.0;5.32

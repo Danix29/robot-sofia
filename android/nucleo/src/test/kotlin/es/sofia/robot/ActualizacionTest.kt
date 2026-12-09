@@ -1,0 +1,57 @@
+package es.sofia.robot
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ActualizacionTest {
+    private val apk = "https://github.com/Danix29/robot-sofia/releases/download/v3/sofia-robot-3.apk"
+    private val sha = "https://github.com/Danix29/robot-sofia/releases/download/v3/sofia-robot-3.apk.sha256"
+
+    private fun json(tag: String = "\"v3\"", nombre: String = "\"0.3\"", adjuntos: String = """[
+        {"name": "sofia-robot-3.apk", "size": 55478058, "browser_download_url": "$apk"},
+        {"name": "sofia-robot-3.apk.sha256", "size": 87, "browser_download_url": "$sha"}]""") =
+        """{"url": "x", "tag_name": $tag, "name": $nombre, "draft": false, "assets": $adjuntos, "body": "notas"}"""
+
+    @Test fun `lee la version de github`() = assertEquals(Version(3, "0.3", apk, sha), leerVersion(json()))
+
+    @Test fun `sin nombre usa la etiqueta`() = assertEquals("v3", leerVersion(json(nombre = "\"\""))?.nombre)
+
+    @Test fun `un json raro no da version`() {
+        for (raro in listOf(json(adjuntos = "[]"), json(tag = "\"beta\""), json(tag = "\"v0\""), json(tag = "\"v-3\""), json(tag = "\"v99999999999\""),
+            json(tag = "null"), json(adjuntos = "\"nada\""), """{"assets": []}""", "{", "", "[]"))
+            assertNull(leerVersion(raro), raro.take(60))
+    }
+
+    @Test fun `la huella se lee con o sin nombre de archivo`() {
+        val h = "ABCDEF0123456789".repeat(4)
+        assertEquals(h.lowercase(), leerHuella("$h *sofia-robot-3.apk\n"))
+        assertEquals(h.lowercase(), leerHuella("$h\r\n"))
+        assertNull(leerHuella(h.dropLast(1)))
+        assertNull(leerHuella("hola"))
+        assertNull(leerHuella(""))
+    }
+
+    @Test fun `solo avisa si es mas nueva`() {
+        val a = Avisos { 0L }; val v = leerVersion(json())!!
+        assertFalse(a.avisar(v, 3)); assertFalse(a.avisar(v, 4)); assertTrue(a.avisar(v, 2))
+    }
+
+    @Test fun `no mira mas de una vez cada 10 minutos`() {
+        var t = 1_000_000L; val a = Avisos { t }
+        assertTrue(a.toca())
+        t += 599_999; assertFalse(a.toca())
+        t += 1; assertTrue(a.toca())
+        t -= 3_600_000; assertTrue(a.toca(), "el reloj ha ido hacia atrás")
+    }
+
+    @Test fun `ahora no calla esa version pero no la siguiente`() {
+        var t = 0L; val a = Avisos { t }
+        val v3 = leerVersion(json())!!; val v4 = v3.copy(codigo = 4, nombre = "0.4")
+        a.ahoraNo(v3)
+        t = 599_999; assertFalse(a.avisar(v3, 2)); assertTrue(a.avisar(v4, 2))
+        t = 600_000; assertTrue(a.avisar(v3, 2))
+    }
+}
