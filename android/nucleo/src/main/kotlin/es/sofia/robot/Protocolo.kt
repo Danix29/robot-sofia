@@ -24,7 +24,7 @@ object Protocolo {
     const val MAX_AUDIO = 3 * 1024 * 1024
     private const val CABECERA = 3
     private const val MAX_META = 0xFFFF
-    private val CONTROLES = setOf("hello", "barge_in", "wake", "played", "health", "welcome", "stop", "speaking", "listen", "resume", "model")
+    private val CONTROLES = setOf("hello", "barge_in", "wake", "played", "health", "welcome", "stop", "speaking", "listen", "resume", "model", "settings")
 
     fun empaquetar(tipo: TipoAudio, meta: JsonObject, pcm: ShortArray): ByteArray {
         val json = meta.toString().encodeToByteArray()

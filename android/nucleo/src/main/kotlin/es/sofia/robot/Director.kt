@@ -32,6 +32,8 @@ class Director(
     private val revisor: CoroutineContext = EmptyCoroutineContext,
     private val alOlvidar: (Suceso) -> Unit,
 ) {
+    /** Quien aplica los ajustes que manda el móvil (el servicio de Android). */
+    @Volatile var alAjustes: (Ajustes) -> Unit = {}
     private val altavoz = Altavoz(salida, alcance, ::terminada, ::suena)
     private val cerrojo = Any()
     private var modelos: Suceso.Conectado? = null
@@ -65,6 +67,7 @@ class Director(
             Suceso.Callar -> altavoz.callar()
             Suceso.Escucha -> oyente?.escuchar()
             Suceso.Sigue -> seguir()
+            is Suceso.Ajustes -> alAjustes(s.ajustes)
         }
         refrescar()
     }

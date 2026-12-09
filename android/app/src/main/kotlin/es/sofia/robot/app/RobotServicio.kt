@@ -69,6 +69,11 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     private var enlace: Job? = null
     @Volatile private var oye = false
     private var ultimaCarga = 0
+    @Volatile private var camaraEnPausa = false               // mientras se escanea un QR
+    /** Sube cuando el móvil cambia algo, para que la pantalla lo aplique (el brillo es de la ventana). */
+    val cambios = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** El móvil pide buscar una versión nueva. */
+    val buscarActualizacion = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var ultimosGrados = 0f
     @Volatile private var quienMira = Mirada(-1)               // la que toca con ROTATION_90
     @Volatile private var porSegundo = 0f
@@ -132,6 +137,7 @@ class RobotServicio : LifecycleService(), FuenteOjos {
         guardado.identidad = id
         val c = Cliente(id, lifecycleScope)
         val d = Director(c, salida, lifecycleScope, ::oidos, SystemClock::elapsedRealtime, Dispatchers.Default.limitedParallelism(1)) { s -> lifecycleScope.launch { olvidar(s) } }
+        d.alAjustes = { a -> lifecycleScope.launch { aplicar(a) } }
         d.microfono(oye)
         d.dormir(cuidadoActual.value == Cuidado.PARAR)
         cliente = c
@@ -162,6 +168,17 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     // ------------------------------------------------------------------ micrófono y cámara
     fun usarMicrofono(si: Boolean) { guardado.microfono = si; ajustarMicrofono() }
     fun usarCamara(si: Boolean) { guardado.camara = si; ajustarCamara() }
+    fun pausarCamara(si: Boolean) { camaraEnPausa = si; ajustarCamara() }
+
+    /** Lo que manda el móvil a través del PC: igual que tocarlo en la pantalla de ajustes. */
+    private fun aplicar(a: es.sofia.robot.Ajustes) {
+        a.microfono?.let { usarMicrofono(it) }
+        a.camara?.let { usarCamara(it) }
+        a.brillo?.let { n -> es.sofia.robot.brilloDe(n)?.let { guardado.brillo = it } }
+        cambios.value++
+        if (a.actualizar) buscarActualizacion.tryEmit(Unit)
+        lifecycleScope.launch(Dispatchers.Default) { contar() }        // que el móvil lo vea ya
+    }
 
     private fun ajustarMicrofono() {
         escucha?.cancel()
@@ -176,7 +193,7 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     private fun hayMicrofono(si: Boolean) { oye = si; director?.microfono(si) }
 
     private fun ajustarCamara() {
-        val si = guardado.camara && tiene(Manifest.permission.CAMERA) && cuidadoActual.value != Cuidado.PARAR
+        val si = guardado.camara && !camaraEnPausa && tiene(Manifest.permission.CAMERA) && cuidadoActual.value != Cuidado.PARAR
         if (!si) { camara?.apagar(); mirada = null; return }
         val c = camara ?: Camara(this, Caras(RedOnnx(modelo("caras.onnx"), 2)), { mirada = quienMira.actualizar(it, SystemClock.elapsedRealtime()) }, { camaraEncendida = it }).also { camara = it; it.girar(giro) }
         c.cadaMs = if (cuidadoActual.value == Cuidado.NORMAL) 200 else 1000
@@ -224,9 +241,18 @@ class RobotServicio : LifecycleService(), FuenteOjos {
         while (true) {
             delay(5_000)
             if (modoActual() == Modo.HABLANDO) continue       // ahora el nivel es el del altavoz
-            val db = 20 * log10(max(nivel, 1e-5f))
-            cliente?.avisar("health", "mic_db" to JsonPrimitive(db), "erle_db" to JsonPrimitive(0), "delay_ms" to JsonPrimitive(0), "own_voice_hits" to JsonPrimitive(0), "model" to JsonPrimitive("redmi"))
+            contar()
         }
+    }
+
+    /** La salud que ve el PC y, a través de él, el móvil: nivel del micro, cara, temperatura, batería y ajustes. */
+    private fun contar() {
+        val db = 20 * log10(max(nivel, 1e-5f))
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        cliente?.avisar("health", "mic_db" to JsonPrimitive(db), "erle_db" to JsonPrimitive(0), "delay_ms" to JsonPrimitive(0), "own_voice_hits" to JsonPrimitive(0),
+            "model" to JsonPrimitive("redmi"), "face" to JsonPrimitive(gesto.name), "temp_c" to JsonPrimitive(ultimosGrados), "fps" to JsonPrimitive(porSegundo),
+            "version" to JsonPrimitive(version), "battery" to JsonPrimitive(ultimaCarga.coerceIn(0, 100)), "mic" to JsonPrimitive(guardado.microfono),
+            "camera" to JsonPrimitive(guardado.camara), "brightness" to JsonPrimitive(es.sofia.robot.nombreBrillo(guardado.brillo)))
     }
 
     fun archivoRegistro() = registro

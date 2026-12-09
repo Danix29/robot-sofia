@@ -49,6 +49,12 @@ class DirectorTest {
         assertEquals(Gesto.TRANQUILO, d.gesto.value); assertEquals(listOf("""{"t":"wake"}""", """{"t":"played","id":7}"""), cerebro.avisos)
     }
 
+    @Test fun `los ajustes del movil llegan a quien los aplica`() = runTest {
+        val d = director(); val llegan = mutableListOf<Ajustes>(); d.alAjustes = { llegan += it }
+        d.suceso(conectado); d.suceso(Suceso.Ajustes(Ajustes(microfono = false))); runCurrent()
+        assertEquals(listOf(Ajustes(microfono = false)), llegan)
+    }
+
     @Test fun `antes de conectar, oir o tocar no rompe nada`() = runTest { val d = director(); d.oir(3); d.tocar(); d.microfono(false); runCurrent(); assertEquals(Gesto.SIN_CEREBRO, d.gesto.value) }
 
     @Test fun `la silencian desde el cerebro`() = runTest {

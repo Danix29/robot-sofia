@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
@@ -27,7 +28,10 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,14 +83,15 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     }
 
     /** Al abrir o volver a la app, y como mucho cada 10 minutos: si GitHub tiene una versión nueva, la ofrece. */
-    private fun mirarActualizacion() {
+    private fun mirarActualizacion(forzar: Boolean = false) {
         val a = Actualizador(this)
         lifecycleScope.launch {
             val guardado = a.listo()                                   // descargado y comprobado antes, aunque Android cerrara la app
             if (guardado != null && a.puedeInstalar) { instalar(a, guardado); return@launch }
-            if (!avisos.toca()) return@launch
-            val v = a.ultima() ?: return@launch
-            if (!avisos.avisar(v, a.instalada) || isFinishing) return@launch
+            if (!forzar && !avisos.toca()) return@launch
+            val v = a.ultima()
+            if (v == null || v.codigo <= a.instalada) { if (forzar) Toast.makeText(this@PantallaPrincipal, R.string.sin_actualizacion, Toast.LENGTH_SHORT).show(); return@launch }
+            if (!forzar && !avisos.avisar(v, a.instalada) || isFinishing) return@launch
             AlertDialog.Builder(this@PantallaPrincipal).setTitle(R.string.actualizacion).setMessage(getString(R.string.actualizacion_hay, v.nombre))
                 .setPositiveButton(R.string.actualizar) { _, _ -> actualizar(a, v) }
                 .setNegativeButton(R.string.ahora_no) { _, _ -> avisos.ahoraNo(v) }
@@ -139,6 +144,8 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         observar = lifecycleScope.launch {
             launch { r.emparejar.collect { if (it) mostrarEmparejar(r) else mostrarOjos() } }
             launch { r.cuidado.collect { brillo(r) } }
+            launch { r.cambios.collect { brillo(r) } }
+            launch { r.buscarActualizacion.collect { mirarActualizacion(forzar = true) } }
         }
     }
 
@@ -158,6 +165,8 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
 
     // ------------------------------------------------------------------ ojos
     private fun mostrarOjos() {
+        escaner?.let { it.parar(); escaner = null; robot?.pausarCamara(false) }
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         marco.removeAllViews()
         marco.addView(ojos, MATCH_PARENT, MATCH_PARENT)
         pantallaCompleta(true)
@@ -169,7 +178,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         v.setOnClickListener { robot?.tocar() }
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> espera = lifecycleScope.launch { delay(MANTENER_MS); menu() }
+                MotionEvent.ACTION_DOWN -> espera = lifecycleScope.launch { delay(MANTENER_MS); robot?.let(::mostrarAjustes) }
                 MotionEvent.ACTION_UP -> if (espera?.isActive == true) { espera?.cancel(); v.performClick() }
                 MotionEvent.ACTION_CANCEL -> espera?.cancel()
             }
@@ -177,29 +186,29 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         }
     }
 
-    private fun menu() {
-        val r = robot ?: return
-        val g = r.guardado
-        val opciones = listOf<Pair<Int, () -> Unit>>(
-            (if (g.microfono) R.string.menu_micro_no else R.string.menu_micro_si) to { r.usarMicrofono(!g.microfono) },
-            (if (g.camara) R.string.menu_camara_no else R.string.menu_camara_si) to { cambiarCamara(r) },
-            R.string.menu_brillo to { elegirBrillo(r) },
-            R.string.menu_estado to { AlertDialog.Builder(this).setTitle(R.string.menu_estado).setMessage(r.estado()).setPositiveButton(R.string.cerrar, null).show() },
-            R.string.menu_compartir to { compartir(r) },
-            R.string.menu_olvidar to { preguntarOlvidar(r) },
-            R.string.menu_salir to { stopService(Intent(this, RobotServicio::class.java)); finishAndRemoveTask() },
-        )
-        AlertDialog.Builder(this).setTitle(R.string.menu).setItems(opciones.map { getString(it.first) }.toTypedArray()) { _, i -> opciones[i].second() }.show()
-    }
-
-    private fun cambiarCamara(r: RobotServicio) {
-        r.usarCamara(!r.guardado.camara)
-        if (r.guardado.camara && !tiene(Manifest.permission.CAMERA)) permisos.launch(arrayOf(Manifest.permission.CAMERA))
-    }
-
-    private fun elegirBrillo(r: RobotServicio) {
+    // ------------------------------------------------------------------ ajustes
+    /** Pantalla completa de ajustes, en vertical u horizontal; se abre manteniendo el dedo 3 s sobre los ojos. */
+    private fun mostrarAjustes(r: RobotServicio) = columna(arriba = true) {
+        texto(getString(R.string.ajustes), 26f)
+        texto(r.estado(), 15f)
+        interruptor(R.string.ajuste_micro, r.guardado.microfono) { r.usarMicrofono(it) }
+        interruptor(R.string.ajuste_camara, r.guardado.camara) { si ->
+            r.usarCamara(si)
+            if (si && !tiene(Manifest.permission.CAMERA)) permisos.launch(arrayOf(Manifest.permission.CAMERA))
+        }
+        texto(getString(R.string.menu_brillo))
         val valores = floatArrayOf(-1f, 0.15f, 0.4f, 0.7f, 1f)
-        AlertDialog.Builder(this).setTitle(R.string.menu_brillo).setItems(R.array.brillos) { _, i -> r.guardado.brillo = valores[i]; brillo(r) }.show()
+        val elegido = valores.indices.minBy { kotlin.math.abs(valores[it] - r.guardado.brillo) }
+        addView(RadioGroup(context).apply {
+            orientation = RadioGroup.HORIZONTAL
+            resources.getStringArray(R.array.brillos).forEachIndexed { i, t -> addView(RadioButton(context).apply { id = 100 + i; text = t; textSize = 16f; isChecked = i == elegido }) }
+            setOnCheckedChangeListener { _, id -> r.guardado.brillo = valores[id - 100]; brillo(r) }
+        }, MATCH_PARENT, WRAP_CONTENT)
+        botonAncho(R.string.buscar_actualizacion) { mirarActualizacion(forzar = true) }
+        botonAncho(R.string.menu_compartir) { compartir(r) }
+        botonAncho(R.string.menu_olvidar) { preguntarOlvidar(r) }
+        botonAncho(R.string.menu_salir) { stopService(Intent(this@PantallaPrincipal, RobotServicio::class.java)); finishAndRemoveTask() }
+        botonAncho(R.string.volver) { mostrarOjos() }
     }
 
     private fun compartir(r: RobotServicio) {
@@ -212,9 +221,11 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     }
 
     // ------------------------------------------------------------------ primera vez
-    private fun columna(f: LinearLayout.() -> Unit) {
+    /** Las pantallas que no son los ojos se pueden usar en vertical: es más cómodo para escribir. */
+    private fun columna(arriba: Boolean = false, f: LinearLayout.() -> Unit) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         val m = (24 * resources.displayMetrics.density).toInt()
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(m * 2, m, m * 2, m); f() }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = if (arriba) Gravity.TOP else Gravity.CENTER; setPadding(m, m, m, m); f() }
         marco.removeAllViews()
         marco.addView(ScrollView(this).apply { isFillViewport = true; fitsSystemWindows = true; addView(c) }, MATCH_PARENT, MATCH_PARENT)
         pantallaCompleta(false)
@@ -224,6 +235,9 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     private fun LinearLayout.campo(pista: Int, tipo: Int) = EditText(context).apply { setHint(pista); inputType = tipo; textSize = 20f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI }.also { addView(it, MATCH_PARENT, WRAP_CONTENT) }
     private fun EditText.alAcabar(b: Button) = setOnEditorActionListener { _, _, _ -> if (b.isEnabled) b.performClick(); false }
     private fun LinearLayout.boton(t: Int, f: () -> Unit) = Button(context).apply { setText(t); setOnClickListener { f() } }.also { addView(it, WRAP_CONTENT, WRAP_CONTENT) }
+    private fun LinearLayout.botonAncho(t: Int, f: () -> Unit) = Button(context).apply { setText(t); textSize = 17f; setOnClickListener { f() } }.also { addView(it, MATCH_PARENT, WRAP_CONTENT) }
+    private fun LinearLayout.interruptor(t: Int, si: Boolean, f: (Boolean) -> Unit) =
+        Switch(context).apply { setText(t); textSize = 18f; isChecked = si; setPadding(0, 24, 0, 24); setOnCheckedChangeListener { _, v -> f(v) } }.also { addView(it, MATCH_PARENT, WRAP_CONTENT) }
 
     private fun pedirPermisos(enAjustes: Boolean) = columna {
         texto(getString(R.string.faltan_permisos), 22f)
@@ -236,6 +250,8 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     private fun mostrarEmparejar(r: RobotServicio) = columna {
         texto(getString(R.string.emparejar), 26f)
         r.avisoEmparejar?.let { texto(getString(it)).setTextColor(AVISO) }
+        botonAncho(R.string.escanear) { mostrarEscaner(r) }
+        texto(getString(R.string.o_a_mano))
         texto(getString(R.string.ayuda_direccion))
         val direccion = campo(R.string.direccion, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI).apply { setText(r.direccionAnterior) }
         val zona = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -262,6 +278,50 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         lateinit var b: Button
         b = boton(R.string.conectar) { intentar(b, error) { r.conectar(Cliente.emparejar(url, codigo.text.toString().trim(), sitio.text.toString().trim().ifEmpty { getString(R.string.habitacion_inicial) }, huella)) } }
         codigo.alAcabar(b)
+    }
+
+    // ------------------------------------------------------------------ QR
+    private var escaner: EscanerQr? = null
+
+    private fun mostrarEscaner(r: RobotServicio) {
+        if (!tiene(Manifest.permission.CAMERA)) { permisos.launch(arrayOf(Manifest.permission.CAMERA)); return }
+        r.pausarCamara(true)                                         // la cámara de las caras deja sitio a la del QR
+        val e = EscanerQr(this) { texto -> qrLeido(r, texto) }
+        escaner = e
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        marco.removeAllViews()
+        marco.addView(e.vista, MATCH_PARENT, MATCH_PARENT)
+        marco.addView(TextView(this).apply {
+            text = getString(R.string.escanear_ayuda); textSize = 18f; setBackgroundColor(0xAA000000.toInt()); setTextColor(0xFFFFFFFF.toInt()); setPadding(32, 32, 32, 32)
+        }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+        marco.addView(Button(this).apply { setText(R.string.cancelar); setOnClickListener { cerrarEscaner(r); mostrarEmparejar(r) } },
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = 48 })
+        e.empezar { cerrarEscaner(r); mostrarEmparejar(r); Toast.makeText(this, R.string.escanear_no, Toast.LENGTH_LONG).show() }
+    }
+
+    private fun cerrarEscaner(r: RobotServicio) { escaner?.parar(); escaner = null; r.pausarCamara(false) }
+
+    /** Con el QR no hay que comparar la huella a ojo: la app la compara con la que trae el QR antes de mandar el código. */
+    private fun qrLeido(r: RobotServicio, texto: String) {
+        cerrarEscaner(r)
+        val datos = es.sofia.robot.leerQr(texto)
+        mostrarEmparejar(r)
+        if (datos == null) { Toast.makeText(this, R.string.qr_raro, Toast.LENGTH_LONG).show(); return }
+        Toast.makeText(this, R.string.qr_comprobando, Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            try {
+                val huella = Cliente.huella(datos.url)
+                if (!huella.equals(datos.huella, ignoreCase = true)) {
+                    AlertDialog.Builder(this@PantallaPrincipal).setMessage(R.string.qr_huella).setPositiveButton(R.string.cerrar, null).show()
+                    return@launch
+                }
+                r.conectar(Cliente.emparejar(datos.url, datos.codigo, getString(R.string.habitacion_inicial), huella))
+            } catch (e: ErrorEmparejar) {
+                AlertDialog.Builder(this@PantallaPrincipal).setMessage(e.message).setPositiveButton(R.string.cerrar, null).show()
+            } catch (e: Exception) {
+                AlertDialog.Builder(this@PantallaPrincipal).setMessage(e.message ?: e.toString()).setPositiveButton(R.string.cerrar, null).show()
+            }
+        }
     }
 
     private fun intentar(b: Button, error: TextView, f: suspend () -> Unit) {

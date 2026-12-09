@@ -22,9 +22,9 @@
     <string name="menu_camara_no">Apagar la cámara</string>
     <string name="menu_brillo">Brillo</string>
     <string-array name="brillos">
-        <item>El del móvil</item>
-        <item>Muy bajo</item>
+        <item>Auto</item>
         <item>Bajo</item>
+        <item>Medio</item>
         <item>Alto</item>
         <item>Máximo</item>
     </string-array>
@@ -42,6 +42,19 @@
     <string name="olvidar">Olvidar</string>
     <string name="cancelar">Cancelar</string>
     <string name="actualizacion">Actualización</string>
+    <string name="ajustes">Ajustes</string>
+    <string name="ajuste_micro">Micrófono</string>
+    <string name="ajuste_camara">Cámara (mirar a quien habla)</string>
+    <string name="buscar_actualizacion">Buscar actualizaciones</string>
+    <string name="sin_actualizacion">Ya tienes la última versión.</string>
+    <string name="volver">Volver a los ojos</string>
+    <string name="escanear">Escanear el QR del PC</string>
+    <string name="escanear_ayuda">Apunta a la pantalla del PC, donde sale el código. En el PC: «empareja mi móvil».</string>
+    <string name="escanear_no">No puedo usar la cámara. Escribe la dirección a mano.</string>
+    <string name="qr_raro">Ese QR no es el de Sofía. Busca el que sale junto al código de 6 cifras.</string>
+    <string name="qr_huella">La huella del PC no coincide con la del QR: no sigas. ¿Es tu PC?</string>
+    <string name="qr_comprobando">Comprobando el PC…</string>
+    <string name="o_a_mano">O escribe la dirección a mano:</string>
     <string name="actualizacion_hay">Hay una versión nueva (%s). ¿Actualizar ahora?</string>
     <string name="actualizar">Actualizar</string>
     <string name="ahora_no">Ahora no</string>

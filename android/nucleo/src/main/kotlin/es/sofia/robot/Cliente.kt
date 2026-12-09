@@ -59,6 +59,7 @@ sealed interface Suceso {
     data class Hablando(val si: Boolean) : Suceso
     data object Escucha : Suceso
     data object Sigue : Suceso
+    data class Ajustes(val ajustes: es.sofia.robot.Ajustes) : Suceso    // el móvil cambia algo a través del PC
 }
 
 /** Mantiene la conexión con el cerebro y la recupera si se cae. [sucesos] admite un solo oyente y no pierde ninguno. */
@@ -180,6 +181,7 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
             "stop" -> canal.send(Suceso.Callar)
             "listen" -> canal.send(Suceso.Escucha)
             "resume" -> canal.send(Suceso.Sigue)
+            "settings" -> canal.send(Suceso.Ajustes(leerAjustes(m)))
             "model" -> canal.send(Suceso.Conectado(modelo("wake", m.numero("wake_stamp")), modelos.getValue("vad").second))
         }
     }
