@@ -123,6 +123,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         super.onStop()
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(giros)
         observar?.cancel()
+        escaner?.let { it.parar(); escaner = null; robot?.pausarCamara(false) }   // al salir de la app, el escáner no sigue escondido
         if (enlazado) { unbindService(this); enlazado = false; robot = null; ojos.fuente = null }
     }
 
@@ -140,11 +141,12 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         robot = r
         ojos.fuente = r
         r.girado(display.rotation)
+        if (escaner == null) r.pausarCamara(false)               // una pausa que quedó de un escáner cerrado de mala manera
         observar?.cancel()
         observar = lifecycleScope.launch {
             launch { r.emparejar.collect { if (it) mostrarEmparejar(r) else mostrarOjos() } }
             launch { r.cuidado.collect { brillo(r) } }
-            launch { r.cambios.collect { brillo(r) } }
+            launch { r.cambios.collect { brillo(r); if (enAjustes) mostrarAjustes(r) } }   // lo que cambie el móvil se ve al momento
             launch { r.buscarActualizacion.collect { mirarActualizacion(forzar = true) } }
         }
     }
@@ -166,6 +168,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     // ------------------------------------------------------------------ ojos
     private fun mostrarOjos() {
         escaner?.let { it.parar(); escaner = null; robot?.pausarCamara(false) }
+        enAjustes = false
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         marco.removeAllViews()
         marco.addView(ojos, MATCH_PARENT, MATCH_PARENT)
@@ -188,7 +191,14 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
 
     // ------------------------------------------------------------------ ajustes
     /** Pantalla completa de ajustes, en vertical u horizontal; se abre manteniendo el dedo 3 s sobre los ojos. */
-    private fun mostrarAjustes(r: RobotServicio) = columna(arriba = true) {
+    private var enAjustes = false
+
+    private fun mostrarAjustes(r: RobotServicio) {
+        pintarAjustes(r)
+        enAjustes = true
+    }
+
+    private fun pintarAjustes(r: RobotServicio) = columna(arriba = true) {
         texto(getString(R.string.ajustes), 26f)
         texto(r.estado(), 15f)
         interruptor(R.string.ajuste_micro, r.guardado.microfono) { r.usarMicrofono(it) }
@@ -223,6 +233,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     // ------------------------------------------------------------------ primera vez
     /** Las pantallas que no son los ojos se pueden usar en vertical: es más cómodo para escribir. */
     private fun columna(arriba: Boolean = false, f: LinearLayout.() -> Unit) {
+        enAjustes = false
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         val m = (24 * resources.displayMetrics.density).toInt()
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = if (arriba) Gravity.TOP else Gravity.CENTER; setPadding(m, m, m, m); f() }
@@ -284,6 +295,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     private var escaner: EscanerQr? = null
 
     private fun mostrarEscaner(r: RobotServicio) {
+        if (escaner != null) return
         if (!tiene(Manifest.permission.CAMERA)) { permisos.launch(arrayOf(Manifest.permission.CAMERA)); return }
         r.pausarCamara(true)                                         // la cámara de las caras deja sitio a la del QR
         val e = EscanerQr(this) { texto -> qrLeido(r, texto) }

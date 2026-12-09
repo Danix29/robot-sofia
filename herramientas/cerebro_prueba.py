@@ -3,7 +3,7 @@
     C:\Claude\voice_assistant\.venv\Scripts\python.exe herramientas\cerebro_prueba.py [--puerto 8799]
 
 Imprime una línea JSON con la dirección, la huella y el código. A cada captura contesta con 1 s de tono y ``resume``.
-Órdenes por la entrada estándar: ``pin`` (otro código), ``revocar`` (echa a todos), ``listen``, ``fin``. Al cerrarse la entrada, termina.
+Órdenes por la entrada estándar: ``pin`` (otro código), ``revocar`` (echa a todos), ``listen``, ``ajustes {json}`` (como el móvil), ``salud`` (lo que cuenta el robot), ``fin``. Al cerrarse la entrada, termina.
 Todo lo que escribe va a una carpeta temporal: no toca los datos de Sofía.
 """
 from __future__ import annotations
@@ -80,6 +80,12 @@ async def main(puerto: int) -> None:
                 decir(pin=pairing.open().pin)
             elif orden == 'listen':
                 asistente.satellites.broadcast('listen')
+            elif orden.startswith('ajustes '):
+                campos = json.loads(orden[len('ajustes '):])
+                for s in list(asistente.satellites.sessions.values()):
+                    s.send_control('settings', **campos)
+            elif orden == 'salud':
+                decir(salud={s.name: s.health.robot for s in asistente.satellites.sessions.values()})
             elif orden == 'revocar':
                 for s in list(asistente.satellites.sessions.values()):
                     await s.ws.close(code=4403, message=b'revoked')

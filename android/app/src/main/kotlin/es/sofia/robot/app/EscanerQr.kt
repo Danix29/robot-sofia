@@ -24,10 +24,12 @@ class EscanerQr(private val actividad: ComponentActivity, private val alLeer: (S
     private var proveedor: ProcessCameraProvider? = null
     private var usos: Array<androidx.camera.core.UseCase> = emptyArray()
     @Volatile private var hecho = false
+    @Volatile private var parado = false
 
     fun empezar(alFallar: () -> Unit) {
         val futuro = ProcessCameraProvider.getInstance(actividad)
         futuro.addListener({
+            if (parado) return@addListener
             try {
                 val p = futuro.get()
                 val previa = Preview.Builder().build().also { it.surfaceProvider = vista.surfaceProvider }
@@ -57,6 +59,7 @@ class EscanerQr(private val actividad: ComponentActivity, private val alLeer: (S
     }
 
     fun parar() {
+        parado = true
         proveedor?.unbind(*usos)
         proveedor = null
         hilo.shutdown()

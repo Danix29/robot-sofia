@@ -168,7 +168,10 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     // ------------------------------------------------------------------ micrófono y cámara
     fun usarMicrofono(si: Boolean) { guardado.microfono = si; ajustarMicrofono() }
     fun usarCamara(si: Boolean) { guardado.camara = si; ajustarCamara() }
-    fun pausarCamara(si: Boolean) { camaraEnPausa = si; ajustarCamara() }
+    fun pausarCamara(si: Boolean) {
+        camaraEnPausa = si
+        if (si) { camara?.apagar(); mirada = null } else ajustarCamara()
+    }
 
     /** Lo que manda el móvil a través del PC: igual que tocarlo en la pantalla de ajustes. */
     private fun aplicar(a: es.sofia.robot.Ajustes) {
@@ -193,7 +196,8 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     private fun hayMicrofono(si: Boolean) { oye = si; director?.microfono(si) }
 
     private fun ajustarCamara() {
-        val si = guardado.camara && !camaraEnPausa && tiene(Manifest.permission.CAMERA) && cuidadoActual.value != Cuidado.PARAR
+        if (camaraEnPausa) return                             // la usa el escáner del QR; la apagó pausarCamara
+        val si = guardado.camara && tiene(Manifest.permission.CAMERA) && cuidadoActual.value != Cuidado.PARAR
         if (!si) { camara?.apagar(); mirada = null; return }
         val c = camara ?: Camara(this, Caras(RedOnnx(modelo("caras.onnx"), 2)), { mirada = quienMira.actualizar(it, SystemClock.elapsedRealtime()) }, { camaraEncendida = it }).also { camara = it; it.girar(giro) }
         c.cadaMs = if (cuidadoActual.value == Cuidado.NORMAL) 200 else 1000
