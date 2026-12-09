@@ -122,3 +122,7 @@ Instala **Sofia-robot-ojos** desde Descargas, encima de la que ya tienes: no hac
 | Mientras habla | Naranja, ojos sonrientes, onda al ritmo de la voz | |
 | Ponte de pie delante, que la cámara te vea arriba | Las cejas se ven enteras | |
 | Menú > Estado | Imágenes por segundo: 25 o más | |
+
+## 8. Actualizaciones
+
+9 de diciembre de 2026: la 0.3 firmada se instaló a mano, una sola vez, y al abrirla ofreció la 0.4 desde GitHub y se instaló bien en el Redmi. A partir de aquí, cada versión que se publique con `herramientas\publicar.ps1` aparece al abrir la app.
