@@ -56,3 +56,13 @@ class Avisos(private val reloj: () -> Long) {
 
     private companion object { const val ESPERA_MS = 600_000L }
 }
+
+private val listo = Regex("""actualizacion-(\d{1,7})\.apk""")
+
+/** Nombre del APK ya descargado y comprobado: solo se renombra así cuando la huella cuadra. */
+fun nombreApk(codigo: Int) = "actualizacion-$codigo.apk"
+
+/** De los archivos de la caché, el APK comprobado más nuevo que la versión instalada, o null. */
+fun apkListo(nombres: Collection<String>, instalada: Int): String? =
+    nombres.mapNotNull { n -> listo.matchEntire(n)?.groupValues?.get(1)?.toIntOrNull()?.let { it to n } }
+        .filter { it.first > instalada }.maxByOrNull { it.first }?.second

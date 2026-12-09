@@ -1,0 +1,11 @@
+#!/bin/sh
+# Barrera de este repositorio: solo se suben la rama main y etiquetas de versión v<n>.
+# La rama historia-privada tiene datos privados y nunca debe llegar a GitHub.
+while read local_ref local_sha remote_ref remote_sha; do
+  case "$local_ref" in refs/heads/historia-privada) echo "pre-push: historia-privada no se sube nunca" >&2; exit 1;; esac
+  case "$remote_ref" in
+    refs/heads/main|refs/tags/v[0-9]*) ;;
+    *) echo "pre-push: solo se sube main y etiquetas v<n> (no $remote_ref)" >&2; exit 1;;
+  esac
+done
+exit 0

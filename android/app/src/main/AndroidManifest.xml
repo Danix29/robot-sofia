@@ -22,6 +22,7 @@
         android:theme="@style/Robot"
         android:usesCleartextTraffic="false">
 
+        <receiver android:name=".ResultadoInstalacion" android:exported="false" />
         <activity
             android:name=".PantallaPrincipal"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"

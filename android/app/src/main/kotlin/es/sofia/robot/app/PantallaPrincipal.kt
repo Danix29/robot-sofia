@@ -34,11 +34,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import es.sofia.robot.Avisos
 import es.sofia.robot.Version
-import android.content.pm.PackageInstaller
 import android.os.SystemClock
 import android.widget.Toast
 import es.sofia.robot.Cliente
@@ -83,9 +81,10 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     /** Al abrir o volver a la app, y como mucho cada 10 minutos: si GitHub tiene una versión nueva, la ofrece. */
     private fun mirarActualizacion() {
         val a = Actualizador(this)
-        pendiente?.let { apk -> if (packageManager.canRequestPackageInstalls()) { pendiente = null; a.instalar(apk) }; return }
-        if (!avisos.toca()) return
         lifecycleScope.launch {
+            val guardado = a.listo()                                   // descargado y comprobado antes, aunque Android cerrara la app
+            if (guardado != null && a.puedeInstalar) { instalar(a, guardado); return@launch }
+            if (!avisos.toca()) return@launch
             val v = a.ultima() ?: return@launch
             if (!avisos.avisar(v, a.instalada) || isFinishing) return@launch
             AlertDialog.Builder(this@PantallaPrincipal).setTitle(R.string.actualizacion).setMessage(getString(R.string.actualizacion_hay, v.nombre))
@@ -100,22 +99,18 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
         val d = AlertDialog.Builder(this).setTitle(R.string.actualizacion).setMessage(getString(R.string.descargando, 0)).setCancelable(false)
             .setNegativeButton(R.string.cancelar) { _, _ -> trabajo?.cancel() }.show()
         trabajo = lifecycleScope.launch {
-            val apk = a.descargar(v) { pct -> d.setMessage(getString(R.string.descargando, pct)) }
+            val apk = a.listo()?.takeIf { it.name == es.sofia.robot.nombreApk(v.codigo) } ?: a.descargar(v) { pct -> d.setMessage(getString(R.string.descargando, pct)) }
             d.dismiss()
-            when {
-                apk == null -> AlertDialog.Builder(this@PantallaPrincipal).setMessage(R.string.descarga_fallo).setPositiveButton(R.string.cerrar, null).show()
-                !a.instalar(apk) -> { pendiente = apk; Toast.makeText(this@PantallaPrincipal, R.string.permitir_instalar, Toast.LENGTH_LONG).show() }
-            }
+            if (apk == null) AlertDialog.Builder(this@PantallaPrincipal).setMessage(R.string.descarga_fallo).setPositiveButton(R.string.cerrar, null).show()
+            else instalar(a, apk)
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        if (intent.action != Actualizador.ACCION) return
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let { startActivity(it) }
-            PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> AlertDialog.Builder(this).setMessage(R.string.instalacion_fallo).setPositiveButton(R.string.cerrar, null).show()
+    private suspend fun instalar(a: Actualizador, apk: java.io.File) {
+        when (a.instalar(apk)) {
+            Actualizador.Resultado.INSTALANDO -> Unit
+            Actualizador.Resultado.SIN_PERMISO -> Toast.makeText(this, R.string.permitir_instalar, Toast.LENGTH_LONG).show()
+            Actualizador.Resultado.FALLO -> AlertDialog.Builder(this).setMessage(R.string.instalacion_fallo).setPositiveButton(R.string.cerrar, null).show()
         }
     }
 
@@ -281,6 +276,5 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     private companion object {
         const val MANTENER_MS = 3000L; const val BRILLO_SUAVE = 0.4f; const val AVISO = 0xFFFFB020.toInt()
         val avisos = Avisos { SystemClock.elapsedRealtime() }          // sobrevive a girar la pantalla
-        var pendiente: java.io.File? = null                             // descargada, esperando el permiso para instalar
     }
 }

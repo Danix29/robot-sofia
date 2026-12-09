@@ -54,4 +54,13 @@ class ActualizacionTest {
         t = 599_999; assertFalse(a.avisar(v3, 2)); assertTrue(a.avisar(v4, 2))
         t = 600_000; assertTrue(a.avisar(v3, 2))
     }
+
+    @Test fun `una descarga comprobada se instala al volver aunque la app se haya cerrado`() {
+        assertEquals("actualizacion-3.apk", nombreApk(3))
+        assertEquals("actualizacion-4.apk", apkListo(listOf("actualizacion-3.apk", "actualizacion-4.apk", "actualizacion.parcial", "otra.apk"), 2))
+        assertNull(apkListo(listOf("actualizacion-3.apk"), 3), "ya instalada")
+        assertNull(apkListo(listOf("actualizacion.parcial", "actualizacion-x.apk", "actualizacion--1.apk"), 0), "a medias o raras no valen")
+    }
+
+    @Test fun `una huella de 65 cifras no vale`() = assertNull(leerHuella("a".repeat(65)))
 }
