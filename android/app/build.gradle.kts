@@ -11,8 +11,8 @@ android {
         applicationId = "es.sofia.robot"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
         // -Pemulador: para probar en el móvil simulado del portátil
         ndk { abiFilters += if (project.hasProperty("emulador")) "x86_64" else "arm64-v8a" }
     }
