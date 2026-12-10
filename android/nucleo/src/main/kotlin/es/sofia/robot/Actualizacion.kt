@@ -21,6 +21,8 @@ const val MAX_APK = 150_000_000L
 private val json = Json { ignoreUnknownKeys = true }
 private val etiqueta = Regex("""v(\d{1,7})""")
 private val hex = Regex("""^\s*([0-9a-fA-F]{64})(\s|$)""")
+/** El nombre que pone herramientas/publicar.ps1. Cualquier otro APK de la versión (p. ej. el de otra app) no se instala. */
+private val APK_ROBOT = Regex("""^sofia-robot-[0-9A-Za-z._-]+\.apk$""")
 
 /** La versión de la respuesta de GitHub, o null si algo no cuadra. Nunca lanza. */
 fun leerVersion(texto: String): Version? = runCatching {
@@ -35,7 +37,7 @@ fun leerVersion(texto: String): Version? = runCatching {
         val tamano = (obj["size"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
         Triple(n, url, tamano)
     } ?: return null
-    val apk = adjuntos.firstOrNull { it.first.endsWith(".apk") } ?: return null
+    val apk = adjuntos.firstOrNull { APK_ROBOT.matches(it.first) } ?: return null      // solo el del robot, nunca otro APK (lote 4B)
     val huella = adjuntos.firstOrNull { it.first == apk.first + ".sha256" } ?: return null       // la huella de este APK, no de otro
     if (!apk.second.startsWith(DESCARGAS) || !huella.second.startsWith(DESCARGAS) || apk.third !in 0..MAX_APK) return null
     Version(codigo, nombre, apk.second, huella.second, apk.third)

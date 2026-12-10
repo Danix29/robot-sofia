@@ -80,6 +80,14 @@ class ClienteTest {
         assertEquals("""{"pin":"123456","kind":"satellite","room":"mesa","label":"robot mesa"}""", p.body!!.utf8())
     }
 
+    @Test fun `la app del movil se empareja como phone y recibe su token`() {
+        enCola(respuesta(200, """{"ok":true,"token":"tok-app","name":"Sofía"}"""))
+        val id = antesDe { Cliente.emparejar(url, "654321", "", huella, kind = "phone", client = "app", etiqueta = "S23") }
+        assertEquals(Identidad(url, "tok-app", "", huella), id)
+        val p = servidor.takeRequest(1, TimeUnit.SECONDS)!!
+        assertEquals("""{"pin":"654321","kind":"phone","room":"","label":"S23","client":"app"}""", p.body!!.utf8())
+    }
+
     @Test fun `explica por que no se empareja`() {
         for ((codigo, cuerpo, texto) in listOf(
             Triple(403, """{"error":"pin"}""", "El código no es correcto"),

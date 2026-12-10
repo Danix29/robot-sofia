@@ -80,4 +80,26 @@ class ActualizacionTest {
     }
 
     @Test fun `una huella de 65 cifras no vale`() = assertNull(leerHuella("a".repeat(65)))
+
+    // Lote 4B: solo APKs del robot. La app del S23 nunca se publica aquí, pero si alguien la subiera por error no se instala.
+    private val movil = "https://github.com/Danix29/robot-sofia/releases/download/v8/sofia-movil-1.apk"
+    private val movilSha = "https://github.com/Danix29/robot-sofia/releases/download/v8/sofia-movil-1.apk.sha256"
+    private val robot8 = "https://github.com/Danix29/robot-sofia/releases/download/v8/sofia-robot-8.apk"
+    private val robot8Sha = "https://github.com/Danix29/robot-sofia/releases/download/v8/sofia-robot-8.apk.sha256"
+
+    @Test fun `con otro APK delante elige siempre el del robot`() {
+        val v = leerVersion(json(tag = "\"v8\"", nombre = "\"0.8\"", adjuntos = """[{"name": "sofia-movil-1.apk", "size": 1, "browser_download_url": "$movil"},
+            {"name": "sofia-movil-1.apk.sha256", "size": 87, "browser_download_url": "$movilSha"},
+            {"name": "sofia-robot-8.apk", "size": 2, "browser_download_url": "$robot8"},
+            {"name": "sofia-robot-8.apk.sha256", "size": 87, "browser_download_url": "$robot8Sha"}]"""))
+        assertEquals(Version(8, "0.8", robot8, robot8Sha, 2), v)
+    }
+
+    @Test fun `sin APK del robot no hay actualizacion`() {
+        assertNull(leerVersion(json(tag = "\"v8\"", adjuntos = """[{"name": "sofia-movil-1.apk", "size": 1, "browser_download_url": "$movil"},
+            {"name": "sofia-movil-1.apk.sha256", "size": 87, "browser_download_url": "$movilSha"}]""")))
+        for (raro in listOf("Sofia-robot-8.apk", "sofia-robot-.apk", "x-sofia-robot-8.apk", "sofia-robot-8.apk.exe", "sofia-robot-8/../x.apk"))
+            assertNull(leerVersion(json(tag = "\"v8\"", adjuntos = """[{"name": "$raro", "size": 1, "browser_download_url": "$robot8"},
+                {"name": "$raro.sha256", "size": 87, "browser_download_url": "$robot8Sha"}]""")), raro)
+    }
 }

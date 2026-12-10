@@ -14,3 +14,7 @@ muestras-voz/
 *.keystore
 /build/
 historico/
+# Lote 4B: la app del S23 lee tus notificaciones. Ni su código ni su APK van al GitHub público del robot.
+android/movil/
+herramientas/publicar-movil.ps1
+herramientas/crear-clave-movil.ps1

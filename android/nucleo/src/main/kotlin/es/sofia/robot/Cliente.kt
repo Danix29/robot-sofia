@@ -226,10 +226,18 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
             }
         }
 
-        suspend fun emparejar(url: String, pin: String, habitacion: String, huella: String): Identidad = withContext(Dispatchers.IO) {
+        /**
+         * Empareja con el PC. Por defecto como lo hace el robot (`satellite` de una habitación). La app del S23 (lote 4B) usa
+         * `kind = "phone"`, `client = "app"`: el PC le da su token en la respuesta, como a un satélite, en vez de una cookie.
+         */
+        suspend fun emparejar(url: String, pin: String, habitacion: String, huella: String, kind: String = "satellite",
+                              client: String? = null, etiqueta: String = "robot $habitacion"): Identidad = withContext(Dispatchers.IO) {
             direccion(url)
             val base = url.trimEnd('/')
-            val cuerpo = buildJsonObject { put("pin", pin); put("kind", "satellite"); put("room", habitacion); put("label", "robot $habitacion") }
+            val cuerpo = buildJsonObject {
+                put("pin", pin); put("kind", kind); put("room", habitacion); put("label", etiqueta)
+                if (client != null) put("client", client)
+            }
             val (codigo, texto) = try {
                 clienteHttp(huella).newCall(Request.Builder().url("$base/api/pair").post(cuerpo.toString().encodeToByteArray().toRequestBody(JSON)).build()).execute().use { it.code to it.body.string() }
             } catch (_: IOException) {
@@ -272,6 +280,9 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
          * El certificado del PC es suyo, sin autoridad: lo único que vale es que traiga la clave que se emparejó. Así un certificado
          * renovado (otra IP, Tailscale) sigue valiendo. Se acepta también la huella del certificado entero, la de antes de la 0.7.
          */
+        /** Un cliente HTTP que solo habla con el PC de esa huella (lo usa el envío de notificaciones del S23, lote 4B). */
+        internal fun clienteFijado(huella: String): OkHttpClient = clienteHttp(huella)
+
         private fun clienteHttp(huella: String, alAceptar: (String) -> Unit = {}): OkHttpClient {
             val confianza = object : Confianza() {
                 override fun comprobar(c: X509Certificate) {
