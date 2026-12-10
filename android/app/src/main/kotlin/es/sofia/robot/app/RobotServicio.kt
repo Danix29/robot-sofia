@@ -145,7 +145,7 @@ class RobotServicio : LifecycleService(), FuenteOjos {
         d.dormir(cuidadoActual.value == Cuidado.PARAR)
         cliente = c
         director = d
-        enlace = lifecycleScope.launch(Dispatchers.Default) { c.sucesos.collect(d::suceso) }
+        enlace = lifecycleScope.launch(Dispatchers.Default) { c.sucesos.collect { s -> if (s is Suceso.Conectado) guardarClave(c); d.suceso(s) } }
         c.arrancar()
     }
 
@@ -171,6 +171,13 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     // ------------------------------------------------------------------ micrófono y cámara
     fun usarMicrofono(si: Boolean) { guardado.microfono = si; ajustarMicrofono() }
     fun usarCamara(si: Boolean) { guardado.camara = si; ajustarCamara() }
+    /** Un robot emparejado antes de la 0.7 guardó la huella del certificado: en cuanto conecta, se cambia por la de la clave, sin emparejar otra vez. */
+    private fun guardarClave(c: Cliente) {
+        val clave = c.claveVista ?: return
+        val id = guardado.identidad ?: return
+        if (!id.huella.equals(clave, ignoreCase = true)) guardado.identidad = id.copy(huella = clave)
+    }
+
     fun pausarCamara(si: Boolean) {
         camaraEnPausa = si
         if (si) { camara?.apagar(); mirada = null } else ajustarCamara()

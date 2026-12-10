@@ -67,7 +67,10 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
     private val canal = Channel<Suceso>(Channel.UNLIMITED)
     val sucesos: Flow<Suceso> = canal.receiveAsFlow()
 
-    private val http = clienteHttp(id.huella)
+    /** La huella de la clave del PC en la última conexión aceptada: si se emparejó con la del certificado (antes de la 0.7), se guarda esta. */
+    @Volatile var claveVista: String? = null
+        private set
+    private val http = clienteHttp(id.huella) { claveVista = it }
     private val modelos = mutableMapOf<String, Pair<Long, ByteArray>>()
     @Volatile private var conexion: WebSocket? = null
     private var tarea: Job? = null
@@ -206,7 +209,7 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
         private val NO_AUTORIZADO = setOf(401, 403, 4403)
         private val JSON = "application/json".toMediaType()
 
-        /** Huella SHA-256 del certificado que presenta esa dirección. No envía ningún dato. */
+        /** Huella SHA-256 de la clave pública (SPKI) que presenta esa dirección. No envía ningún dato. */
         suspend fun huella(url: String): String = withContext(Dispatchers.IO) {
             val u = direccion(url)
             try {
@@ -217,7 +220,7 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
                     s.connect(InetSocketAddress(u.host, if (u.port > 0) u.port else 443), 8000)
                     s.startHandshake()
                 }
-                huellaDe(checkNotNull(visto[0]))
+                huellaClave(checkNotNull(visto[0]))
             } catch (_: IOException) {
                 throw ErrorEmparejar("No encuentro el PC en esa dirección")
             }
@@ -248,7 +251,13 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
             return u
         }
 
-        private fun huellaDe(c: X509Certificate) = MessageDigest.getInstance("SHA-256").digest(c.encoded).joinToString(":") { "%02X".format(it) }
+        private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString(":") { "%02X".format(it) }
+
+        /** Lo que se fija: la clave pública del PC (en Java, `publicKey.encoded` es exactamente el SubjectPublicKeyInfo en DER). */
+        fun huellaClave(c: X509Certificate) = sha(c.publicKey.encoded)
+
+        /** La huella del certificado entero: la que guardaban los robots emparejados antes de la 0.7. */
+        private fun huellaCertificado(c: X509Certificate) = sha(c.encoded)
 
         private abstract class Confianza : X509TrustManager {
             abstract fun comprobar(c: X509Certificate)
@@ -259,11 +268,16 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
 
         private fun contexto(c: X509TrustManager) = SSLContext.getInstance("TLS").apply { init(null, arrayOf(c), SecureRandom()) }
 
-        /** El certificado del PC es suyo, sin autoridad: lo único que vale es que sea exactamente el que se emparejó. */
-        private fun clienteHttp(huella: String): OkHttpClient {
+        /**
+         * El certificado del PC es suyo, sin autoridad: lo único que vale es que traiga la clave que se emparejó. Así un certificado
+         * renovado (otra IP, Tailscale) sigue valiendo. Se acepta también la huella del certificado entero, la de antes de la 0.7.
+         */
+        private fun clienteHttp(huella: String, alAceptar: (String) -> Unit = {}): OkHttpClient {
             val confianza = object : Confianza() {
                 override fun comprobar(c: X509Certificate) {
-                    if (huella.isEmpty() || !huellaDe(c).equals(huella, ignoreCase = true)) throw HuellaDistinta()
+                    val clave = huellaClave(c)
+                    if (huella.isEmpty() || !(clave.equals(huella, ignoreCase = true) || huellaCertificado(c).equals(huella, ignoreCase = true))) throw HuellaDistinta()
+                    alAceptar(clave)
                 }
             }
             return OkHttpClient.Builder().sslSocketFactory(contexto(confianza).socketFactory, confianza).hostnameVerifier { _, _ -> true }

@@ -39,7 +39,8 @@ class ClienteTest {
         start()
     }
     private val url = "https://127.0.0.1:${servidor.port}"
-    private val huella = MessageDigest.getInstance("SHA-256").digest(certificado.certificate.encoded).joinToString(":") { "%02X".format(it) }
+    private val huella = MessageDigest.getInstance("SHA-256").digest(certificado.certificate.publicKey.encoded).joinToString(":") { "%02X".format(it) }   // la de la clave (SPKI)
+    private val huellaVieja = MessageDigest.getInstance("SHA-256").digest(certificado.certificate.encoded).joinToString(":") { "%02X".format(it) }   // la del certificado, de antes de la 0.7
     private val alcance = CoroutineScope(Dispatchers.Default)
     private val recibidos = CopyOnWriteArrayList<String>()
     private val esperas = CopyOnWriteArrayList<Long>()
@@ -189,5 +190,35 @@ class ClienteTest {
         val c = cliente(); c.arrancar()
         assertEquals(Suceso.Revocado, antesDe { c.sucesos.first() })
         assertTrue(esperas.isEmpty())
+    }
+
+    private fun otroServidor(cert: HeldCertificate) = MockWebServer().apply { useHttps(HandshakeCertificates.Builder().heldCertificate(cert).build().sslSocketFactory()); start() }
+
+    @Test fun `un certificado renovado con la misma clave sigue valiendo`() {
+        val renovado = HeldCertificate.Builder().keyPair(certificado.keyPair).addSubjectAlternativeName("otro-nombre").build()
+        otroServidor(renovado).use { s ->
+            s.enqueue(cerebro()); s.enqueue(respuesta(200, "N")); s.enqueue(respuesta(200, "V"))
+            val c = cliente(Identidad("https://127.0.0.1:${s.port}", "clave-secreta", "mesa", huella)); c.arrancar()
+            assertIs<Suceso.Conectado>(antesDe { c.sucesos.first() })
+        }
+    }
+
+    @Test fun `un certificado con otra clave sigue sin valer`() {
+        otroServidor(HeldCertificate.Builder().addSubjectAlternativeName("otro-nombre").build()).use { s ->
+            val c = cliente(Identidad("https://127.0.0.1:${s.port}", "clave-secreta", "mesa", huella)); c.arrancar()
+            assertEquals(Suceso.HuellaCambiada, antesDe { c.sucesos.first() })
+        }
+    }
+
+    @Test fun `una huella antigua del certificado se acepta y avisa de la de la clave para guardarla`() {
+        enCola(cerebro(), respuesta(200, "N"), respuesta(200, "V"))
+        val c = cliente(Identidad(url, "clave-secreta", "mesa", huellaVieja)); c.arrancar()
+        assertIs<Suceso.Conectado>(antesDe { c.sucesos.first() })
+        assertEquals(huella, c.claveVista)
+    }
+
+    @Test fun `la huella de la clave es la misma que calcula el PC`() {
+        val cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(Oro.bytes("hud.crt").inputStream()) as java.security.cert.X509Certificate
+        assertEquals(Oro.bytes("hud.spki").decodeToString().trim(), Cliente.huellaClave(cert))
     }
 }
