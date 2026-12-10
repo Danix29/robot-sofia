@@ -58,8 +58,10 @@ class RobotServicio : LifecycleService(), FuenteOjos {
         private set
     private lateinit var salida: SalidaAudio
     private lateinit var registro: File
-    private val mel by lazy { RedOnnx(modelo("melspectrogram.onnx")) }
-    private val incrustaciones by lazy { RedOnnx(modelo("embedding_model.onnx")) }
+    private val melPerezoso = lazy { RedOnnx(modelo("melspectrogram.onnx")) }
+    private val incrustacionesPerezosas = lazy { RedOnnx(modelo("embedding_model.onnx")) }
+    private val mel by melPerezoso
+    private val incrustaciones by incrustacionesPerezosas
     private var camara: Camara? = null
     private var cliente: Cliente? = null
     @Volatile private var director: Director? = null
@@ -68,13 +70,13 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     private var giro = Surface.ROTATION_90
     private var enlace: Job? = null
     @Volatile private var oye = false
-    private var ultimaCarga = 0
+    @Volatile private var ultimaCarga = 0
     @Volatile private var camaraEnPausa = false               // mientras se escanea un QR
     /** Sube cuando el móvil cambia algo, para que la pantalla lo aplique (el brillo es de la ventana). */
     val cambios = kotlinx.coroutines.flow.MutableStateFlow(0)
     /** El móvil pide buscar una versión nueva. */
     val buscarActualizacion = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private var ultimosGrados = 0f
+    @Volatile private var ultimosGrados = 0f
     @Volatile private var quienMira = Mirada(-1)               // la que toca con ROTATION_90
     @Volatile private var porSegundo = 0f
     private var arranque = 0
@@ -130,6 +132,7 @@ class RobotServicio : LifecycleService(), FuenteOjos {
         cliente?.parar()
         director?.suceso(Suceso.SinCerebro)                   // si estaba hablando, se calla
         enlace?.cancel()
+        director?.cerrar()                                    // suelta sus oídos (VAD de esa conexión)
         cliente = null
         director = null
         hayQueEmparejar.value = id == null
@@ -160,7 +163,7 @@ class RobotServicio : LifecycleService(), FuenteOjos {
     private fun oidos(s: Suceso.Conectado): Oidos {
         val m = Npz.leerNombre(s.modeloNombre)
         val vad = Vad(RedOnnx(s.modeloVoz))
-        return Oidos(Nombre(mel, incrustaciones, m), Nombre(mel, incrustaciones, m).apply { calentar() }) { Corte(vad, esperaInicio = it) }
+        return Oidos(Nombre(mel, incrustaciones, m), Nombre(mel, incrustaciones, m).apply { calentar() }, { vad.close() }) { Corte(vad, esperaInicio = it) }
     }
 
     fun tocar() { director?.tocar() }
@@ -273,8 +276,12 @@ class RobotServicio : LifecycleService(), FuenteOjos {
 
     override fun onDestroy() {
         cliente?.parar()
+        enlace?.cancel()
+        director?.cerrar()
         camara?.cerrar()
         salida.soltar()
+        if (melPerezoso.isInitialized()) mel.close()             // memoria nativa de ONNX: el recolector de Java no la ve
+        if (incrustacionesPerezosas.isInitialized()) incrustaciones.close()
         super.onDestroy()
     }
 

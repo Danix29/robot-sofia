@@ -49,6 +49,14 @@ class DirectorTest {
         assertEquals(Gesto.TRANQUILO, d.gesto.value); assertEquals(listOf("""{"t":"wake"}""", """{"t":"played","id":7}"""), cerebro.avisos)
     }
 
+    @Test fun `al cambiar de modelo suelta los oidos anteriores y al cerrar los actuales`() = runTest {
+        var cerrados = 0
+        val d = director(crear = { Oidos(NombreFalso(), NombreFalso(), { cerrados++ }) { Corte(voz, esperaInicio = it) } })
+        d.suceso(conectado); runCurrent(); assertEquals(0, cerrados)
+        d.suceso(Suceso.Conectado(ByteArray(1), ByteArray(0))); runCurrent(); assertEquals(1, cerrados)
+        d.cerrar(); assertEquals(2, cerrados)
+    }
+
     @Test fun `los ajustes del movil llegan a quien los aplica`() = runTest {
         val d = director(); val llegan = mutableListOf<Ajustes>(); d.alAjustes = { llegan += it }
         d.suceso(conectado); d.suceso(Suceso.Ajustes(Ajustes(microfono = false))); runCurrent()

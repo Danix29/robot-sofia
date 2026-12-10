@@ -1,5 +1,6 @@
 package es.sofia.robot
 
+import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -8,7 +9,7 @@ import kotlin.math.min
 /** Una cara en la imagen de 320 x 240, en píxeles. Solo dónde está: nunca de quién es. */
 class Cara(val x: Float, val y: Float, val ancho: Float, val puntos: Float)
 
-class Caras(private val red: Red) {
+class Caras(private val red: Red) : AutoCloseable {
     private val entrada = FloatArray(3 * ANCHO * ALTO)
 
     fun buscar(rgb: ByteArray): List<Cara> {
@@ -32,9 +33,32 @@ class Caras(private val red: Red) {
         return w * h / (area(i) + area(j) - w * h)
     }
 
+    /** Suelta la sesión ONNX (memoria nativa que el recolector de Java no ve). */
+    override fun close() = red.close()
+
     companion object {
         const val ANCHO = 320
         const val ALTO = 240
+
+        /**
+         * Pasa una imagen RGBA_8888 de la cámara a los 320 x 240 x 3 que pide la red, sin crear ningún Bitmap.
+         * Respeta el relleno de cada fila ([filaBytes]) y escoge el píxel más cercano si el tamaño no es 320 x 240.
+         * False, sin tocar [destino], si las medidas no cuadran con el buffer.
+         */
+        fun desdeRgba(imagen: ByteBuffer, ancho: Int, alto: Int, filaBytes: Int, pixelBytes: Int, destino: ByteArray): Boolean {
+            if (ancho <= 0 || alto <= 0 || pixelBytes != 4 || filaBytes < ancho * 4 || destino.size != ANCHO * ALTO * 3) return false
+            if (imagen.limit() < (alto - 1).toLong() * filaBytes + ancho * 4L) return false
+            var k = 0
+            for (j in 0 until ALTO) {
+                val fila = (j * alto / ALTO) * filaBytes
+                for (i in 0 until ANCHO) {
+                    val p = fila + (i * ancho / ANCHO) * 4
+                    destino[k] = imagen.get(p); destino[k + 1] = imagen.get(p + 1); destino[k + 2] = imagen.get(p + 2)
+                    k += 3
+                }
+            }
+            return true
+        }
         private const val UMBRAL = 0.7f
         private const val SOLAPE = 0.5f
     }

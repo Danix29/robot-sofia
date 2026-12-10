@@ -17,7 +17,10 @@ interface Cerebro {
 }
 
 /** Los detectores que se montan con los modelos que manda el cerebro. */
-class Oidos(val nombre: PuntuaNombre, val nombrePropio: PuntuaNombre, val nuevoCorte: (Double) -> Corte)
+/** Lo que necesita el oyente. [alCerrar] suelta lo que es solo suyo (el VAD de esta conexión). */
+class Oidos(val nombre: PuntuaNombre, val nombrePropio: PuntuaNombre, private val alCerrar: () -> Unit = {}, val nuevoCorte: (Double) -> Corte) : AutoCloseable {
+    override fun close() = alCerrar()
+}
 
 /**
  * Une el cerebro, la escucha, la voz y la cara. [suceso] se llama siempre desde el mismo sitio y en orden;
@@ -38,6 +41,8 @@ class Director(
     private val cerrojo = Any()
     private var modelos: Suceso.Conectado? = null
     @Volatile private var oyente: Oyente? = null
+    private var oidos: Oidos? = null
+    private val cerrojoOido = Any()                               // el micrófono no usa unos oídos mientras se sueltan
     @Volatile private var conectado = false
     @Volatile private var roto = false
     @Volatile private var hayMicrofono = true
@@ -75,13 +80,13 @@ class Director(
     private fun conectar(s: Suceso.Conectado) {
         val antes = modelos
         if (oyente == null || antes == null || antes.modeloNombre !== s.modeloNombre || antes.modeloVoz !== s.modeloVoz) {
-            roto = false
-            oyente = try {
-                crearOidos(s).let { o -> Oyente(o.nombre, o.nombrePropio, o.nuevoCorte, reloj, ::capturada, ::despierta, ::interrumpida) }.also { it.microfono(hayMicrofono) }
-            } catch (_: Exception) {
-                roto = true
-                null
+            val nuevos = try { crearOidos(s) } catch (_: Exception) { null }
+            val nuevo = nuevos?.let { o ->
+                try { Oyente(o.nombre, o.nombrePropio, o.nuevoCorte, reloj, ::capturada, ::despierta, ::interrumpida).also { it.microfono(hayMicrofono) } }
+                catch (_: Exception) { o.close(); null }
             }
+            soltarOidos(if (nuevo != null) nuevos else null, nuevo)
+            roto = nuevo == null
             modelos = s
         }
         if (!conectado) reconexiones++
@@ -114,7 +119,16 @@ class Director(
         oyente?.seguir()
     }
 
-    fun trama(t: ShortArray) { oyente?.trama(t); refrescar() }
+    fun trama(t: ShortArray) { synchronized(cerrojoOido) { oyente?.trama(t) }; refrescar() }
+
+    /** Cambia los oídos y suelta los anteriores cuando ya nadie los usa (sus sesiones ONNX son memoria nativa). */
+    private fun soltarOidos(nuevos: Oidos?, nuevo: Oyente?) {
+        val viejos = synchronized(cerrojoOido) { oidos.also { oidos = nuevos; oyente = nuevo } }
+        viejos?.close()
+    }
+
+    /** Al cambiar de PC o cerrar el servicio: suelta los oídos actuales. */
+    fun cerrar() { soltarOidos(null, null); modelos = null }
     fun tocar() { oyente?.tocar(); refrescar() }
     fun microfono(ok: Boolean) { hayMicrofono = ok; oyente?.microfono(ok); refrescar() }
     fun dormir(si: Boolean) { dormido = si; refrescar() }

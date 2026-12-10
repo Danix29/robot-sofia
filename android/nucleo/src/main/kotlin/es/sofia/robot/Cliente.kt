@@ -80,6 +80,8 @@ class Cliente(private val id: Identidad, private val alcance: CoroutineScope, pr
         tarea?.cancel()
         conexion?.close(NORMAL, null)
         conexion = null
+        http.dispatcher.executorService.shutdown()               // sus hilos y conexiones no se quedan vivos tras cambiar de PC
+        http.connectionPool.evictAll()
     }
 
     override fun enviarCaptura(pcm: ShortArray, puntos: Float, finNombre: Int, verificar: Boolean): Boolean {

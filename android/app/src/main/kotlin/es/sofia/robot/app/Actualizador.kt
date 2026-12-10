@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import es.sofia.robot.ULTIMA
 import es.sofia.robot.Version
 import es.sofia.robot.apkListo
+import es.sofia.robot.MAX_APK
 import es.sofia.robot.leerHuella
 import es.sofia.robot.leerVersion
 import es.sofia.robot.nombreApk
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -27,12 +29,15 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** Busca en GitHub una versión nueva de la app, la descarga comprobando su huella y abre el instalador de Android. */
-class Actualizador(private val contexto: Context) {
+class Actualizador private constructor(private val contexto: Context) {
     enum class Resultado { INSTALANDO, SIN_PERMISO, FALLO }
 
     private val red = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS).build()
     private val descargas = red.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val cache get() = contexto.cacheDir
+    private val bajando = Mutex()
+    /** Hay una descarga en marcha: no se empieza otra (escribirían el mismo archivo). */
+    val ocupado: Boolean get() = bajando.isLocked
 
     val instalada: Int get() = contexto.packageManager.getPackageInfo(contexto.packageName, 0).longVersionCode.toInt()
     val puedeInstalar: Boolean get() = contexto.packageManager.canRequestPackageInstalls()
@@ -56,6 +61,11 @@ class Actualizador(private val contexto: Context) {
 
     /** El APK en la caché si llega entero y con la huella publicada; si no, null y sin dejar nada. */
     suspend fun descargar(v: Version, progreso: (Int) -> Unit): File? = withContext(Dispatchers.IO) {
+        if (!bajando.tryLock()) return@withContext null
+        try { descargarSolo(v, progreso) } finally { bajando.unlock() }
+    }
+
+    private suspend fun descargarSolo(v: Version, progreso: (Int) -> Unit): File? {
         val parcial = File(cache, "actualizacion.parcial")
         val hecho = try {
             bajar(v, parcial, progreso)
@@ -64,10 +74,10 @@ class Actualizador(private val contexto: Context) {
         } catch (_: Exception) {
             false
         }
-        if (!hecho) { parcial.delete(); return@withContext null }
+        if (!hecho) { parcial.delete(); return null }
         val final = File(cache, nombreApk(v.codigo))                // solo se llama así si la huella cuadra
         final.delete()
-        if (parcial.renameTo(final)) final else null.also { parcial.delete() }
+        return if (parcial.renameTo(final)) final else null.also { parcial.delete() }
     }
 
     private suspend fun bajar(v: Version, destino: File, progreso: (Int) -> Unit): Boolean {
@@ -76,6 +86,7 @@ class Actualizador(private val contexto: Context) {
         descargas.newCall(Request.Builder().url(v.apk).build()).execute().use { r ->
             if (!r.isSuccessful) return false
             val total = r.body.contentLength()
+            if (total > MAX_APK) return false
             var leido = 0L
             var ultimo = -1
             r.body.byteStream().use { entrada ->
@@ -86,6 +97,7 @@ class Actualizador(private val contexto: Context) {
                         val n = entrada.read(trozo)
                         if (n < 0) break
                         salida.write(trozo, 0, n); suma.update(trozo, 0, n); leido += n
+                        if (leido > MAX_APK) return false            // el servidor miente sobre el tamaño: se corta
                         val pct = if (total > 0) (leido * 100 / total).toInt() else 0
                         if (pct != ultimo) { ultimo = pct; withContext(Dispatchers.Main) { progreso(pct) } }
                     }
@@ -121,6 +133,13 @@ class Actualizador(private val contexto: Context) {
                 Resultado.FALLO
             }
         }
+    }
+
+    companion object {
+        @Volatile private var unico: Actualizador? = null
+
+        /** Uno para toda la app: un solo cliente de red y una sola descarga a la vez. */
+        fun de(contexto: Context): Actualizador = unico ?: synchronized(this) { unico ?: Actualizador(contexto.applicationContext).also { unico = it } }
     }
 }
 

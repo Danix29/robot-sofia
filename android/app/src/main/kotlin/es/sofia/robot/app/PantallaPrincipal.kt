@@ -84,7 +84,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
 
     /** Al abrir o volver a la app, y como mucho cada 10 minutos: si GitHub tiene una versión nueva, la ofrece. */
     private fun mirarActualizacion(forzar: Boolean = false) {
-        val a = Actualizador(this)
+        val a = Actualizador.de(this)
         lifecycleScope.launch {
             val guardado = a.listo()                                   // descargado y comprobado antes, aunque Android cerrara la app
             if (guardado != null && a.puedeInstalar) { instalar(a, guardado); return@launch }
@@ -100,6 +100,7 @@ class PantallaPrincipal : ComponentActivity(), ServiceConnection {
     }
 
     private fun actualizar(a: Actualizador, v: Version) {
+        if (a.ocupado) return                                         // ya se está descargando
         var trabajo: Job? = null
         val d = AlertDialog.Builder(this).setTitle(R.string.actualizacion).setMessage(getString(R.string.descargando, 0)).setCancelable(false)
             .setNegativeButton(R.string.cancelar) { _, _ -> trabajo?.cancel() }.show()

@@ -15,7 +15,24 @@ class ActualizacionTest {
         {"name": "sofia-robot-3.apk.sha256", "size": 87, "browser_download_url": "$sha"}]""") =
         """{"url": "x", "tag_name": $tag, "name": $nombre, "draft": false, "assets": $adjuntos, "body": "notas"}"""
 
-    @Test fun `lee la version de github`() = assertEquals(Version(3, "0.3", apk, sha), leerVersion(json()))
+    @Test fun `lee la version de github`() = assertEquals(Version(3, "0.3", apk, sha, 55478058), leerVersion(json()))
+
+    @Test fun `una huella de otro APK no vale`() {
+        val otra = sha.replace("sofia-robot-3", "sofia-robot-2")
+        assertNull(leerVersion(json(adjuntos = """[{"name": "sofia-robot-3.apk", "size": 1, "browser_download_url": "$apk"},
+            {"name": "sofia-robot-2.apk.sha256", "size": 87, "browser_download_url": "$otra"}]""")))
+    }
+
+    @Test fun `adjuntos que no vienen del repositorio no valen`() {
+        for ((a, h) in listOf("https://ejemplo.com/sofia-robot-3.apk" to sha, apk to "https://ejemplo.com/sofia-robot-3.apk.sha256",
+            apk.replace("Danix29", "Otro") to sha, "http://github.com/Danix29/robot-sofia/releases/download/v3/sofia-robot-3.apk" to sha))
+            assertNull(leerVersion(json(adjuntos = """[{"name": "sofia-robot-3.apk", "size": 1, "browser_download_url": "$a"},
+                {"name": "sofia-robot-3.apk.sha256", "size": 87, "browser_download_url": "$h"}]""")), a + " " + h)
+    }
+
+    @Test fun `un APK de mas de 150 MB no vale`() =
+        assertNull(leerVersion(json(adjuntos = """[{"name": "sofia-robot-3.apk", "size": 160000000, "browser_download_url": "$apk"},
+            {"name": "sofia-robot-3.apk.sha256", "size": 87, "browser_download_url": "$sha"}]""")))
 
     @Test fun `sin nombre usa la etiqueta`() = assertEquals("v3", leerVersion(json(nombre = "\"\""))?.nombre)
 

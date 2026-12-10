@@ -7,7 +7,7 @@ interface PuntuaVoz {
 }
 
 /** Silero VAD por bloques de 32 ms, con memoria entre ellos. Igual que `pipeline/vad.py`. */
-class Vad(private val red: Red) : PuntuaVoz {
+class Vad(private val red: Red) : PuntuaVoz, AutoCloseable {
     private var h = FloatArray(ESTADO)
     private var c = FloatArray(ESTADO)
     private var contexto = FloatArray(CONTEXTO)
@@ -34,6 +34,9 @@ class Vad(private val red: Red) : PuntuaVoz {
         contexto = b.copyOfRange(BLOQUE - CONTEXTO, BLOQUE)
         return p.datos[0]
     }
+
+    /** Suelta la sesión ONNX: cada conexión nueva trae su propio VAD. */
+    override fun close() = red.close()
 
     private companion object {
         const val BLOQUE = 512

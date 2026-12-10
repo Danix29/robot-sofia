@@ -10,7 +10,13 @@ import kotlinx.serialization.json.contentOrNull
 const val ULTIMA = "https://api.github.com/repos/Danix29/robot-sofia/releases/latest"
 
 /** Una versión publicada: [apk] y [huella] son las direcciones de descarga de sus dos adjuntos. */
-data class Version(val codigo: Int, val nombre: String, val apk: String, val huella: String)
+data class Version(val codigo: Int, val nombre: String, val apk: String, val huella: String, val tamano: Long = 0)
+
+/** Solo se descarga de las versiones de este repositorio. */
+const val DESCARGAS = "https://github.com/Danix29/robot-sofia/releases/download/"
+
+/** Ningún APK de la app pesa tanto: lo que pase de aquí no se descarga. */
+const val MAX_APK = 150_000_000L
 
 private val json = Json { ignoreUnknownKeys = true }
 private val etiqueta = Regex("""v(\d{1,7})""")
@@ -26,11 +32,13 @@ fun leerVersion(texto: String): Version? = runCatching {
         val obj = a as? JsonObject ?: return@mapNotNull null
         val n = (obj["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
         val url = (obj["browser_download_url"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-        n to url
+        val tamano = (obj["size"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
+        Triple(n, url, tamano)
     } ?: return null
-    val apk = adjuntos.firstOrNull { it.first.endsWith(".apk") }?.second ?: return null
-    val huella = adjuntos.firstOrNull { it.first.endsWith(".apk.sha256") }?.second ?: return null
-    Version(codigo, nombre, apk, huella)
+    val apk = adjuntos.firstOrNull { it.first.endsWith(".apk") } ?: return null
+    val huella = adjuntos.firstOrNull { it.first == apk.first + ".sha256" } ?: return null       // la huella de este APK, no de otro
+    if (!apk.second.startsWith(DESCARGAS) || !huella.second.startsWith(DESCARGAS) || apk.third !in 0..MAX_APK) return null
+    Version(codigo, nombre, apk.second, huella.second, apk.third)
 }.getOrNull()
 
 /** Las 64 cifras de un archivo .sha256 («huella  nombre»), en minúsculas, o null. */
