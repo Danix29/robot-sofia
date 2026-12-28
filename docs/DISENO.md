@@ -134,9 +134,9 @@ Blanco mate, detalles oscuros, redondeado, dos ojos sobre negro y sin boca. [TÚ
 
 | Con Raspberry | Con el Redmi A5 |
 |---|---|
-| ![Robot con Raspberry](planos/robot-raspberry.png) | ![Robot con Redmi](planos/robot-redmi.png) |
+| ![Robot con Raspberry](../planos/robot-raspberry.png) | ![Robot con Redmi](../planos/robot-redmi.png) |
 
-Despieces: [Raspberry](planos/despiece-raspberry.png) y [Redmi](planos/despiece-redmi.png).
+Despieces: [Raspberry](../planos/despiece-raspberry.png) y [Redmi](../planos/despiece-redmi.png).
 
 **22 cm de ancho y 26 de alto, el máximo que aceptaste. [TÚ]** Unos 2 kg. Redondo para girar sin enganchar esquinas.
 
@@ -343,7 +343,7 @@ Cuento con 58 Wh útiles y que vuelva a la base al 15 %. Reponer un día de uso 
 **Si los motores se quedan cortos:** motores de 6 V o tres grupos de celdas en serie, con otro cargador y otro control.
 
 ### 9.5 Impresión
-La impresora es de tu amigo. [TÚ] **Los archivos están hechos:** un paquete para la versión Raspberry y otro para la Redmi, en la carpeta [impresion](impresion). El mensaje para enviárselos está en [ENCARGO_IMPRESION.md](ENCARGO_IMPRESION.md). Son unas 47 piezas, 1,1 kg y unas 83 h a velocidad moderada.
+La impresora es de tu amigo. [TÚ] **Los archivos están hechos:** un paquete para la versión Raspberry y otro para la Redmi, en la carpeta [impresion](../impresion). El mensaje para enviárselos está en [ENCARGO_IMPRESION.md](ENCARGO_IMPRESION.md). Son unas 47 piezas, 1,1 kg y unas 83 h a velocidad moderada.
 
 El modelo se comprobó en el ordenador: ninguna pieza choca con otra ni con los componentes, tampoco al inclinar la cabeza o girar la rueda trasera, y todas pasan por un laminador real. **Eso no garantiza que encajen las piezas que compres:** por eso hay cuatro de prueba que se imprimen primero. Los planos editables están en `cad`.
 
@@ -668,7 +668,7 @@ Python 3.11 con tipos estrictos y `asyncio`; la ESP32, en C++. Cada módulo se p
 
 ## 16. Orden de trabajo
 
-**El primer robot lleva el Redmi A5. [TÚ]** Se empieza por el plan de la [app de mesa](docs/superpowers/plans/2026-12-08-redmi-mesa.md), que no cuesta dinero. Las fases 1a, 1b, 3, 4, 5 y 6 son iguales; la 1c, que es la de la Raspberry, se deja para el segundo robot. Las pruebas propias del móvil están en el apartado 13 de [REDMI.md](REDMI.md).
+**El primer robot lleva el Redmi A5. [TÚ]** Se empieza por el plan de la [app de mesa](superpowers/plans/2026-12-08-redmi-mesa.md), que no cuesta dinero. Las fases 1a, 1b, 3, 4, 5 y 6 son iguales; la 1c, que es la de la Raspberry, se deja para el segundo robot. Las pruebas propias del móvil están en el apartado 13 de [REDMI.md](REDMI.md).
 
 **No se compra un lote hasta superar la fase anterior.** Los importes de los lotes son de piezas, sin envíos ni tasas. Se monta un solo robot; el segundo, cuando el primero funcione.
 

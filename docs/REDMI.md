@@ -2,7 +2,7 @@
 
 8 de diciembre de 2026. Misma base, batería, láser y cuello que la versión con Raspberry. Cambia la cabeza y quién piensa. Nada está probado todavía con piezas reales.
 
-![Robot con el Redmi](planos/robot-redmi.png)
+![Robot con el Redmi](../planos/robot-redmi.png)
 
 ## 1. En resumen
 
@@ -169,7 +169,7 @@ Carpeta `impresion/4-CABEZA-REDMI-A5`: cinco piezas, unos 255 g con soportes y u
 
 ## 13. Orden de pruebas
 
-**Es la versión elegida para el primer robot. [TÚ]** La fase 1 tiene ya su [plan detallado](docs/superpowers/plans/2026-12-08-redmi-mesa.md).
+**Es la versión elegida para el primer robot. [TÚ]** La fase 1 tiene ya su [plan detallado](superpowers/plans/2026-12-08-redmi-mesa.md).
 
 | Fase | Qué se prueba | Se sigue si |
 |---|---|---|

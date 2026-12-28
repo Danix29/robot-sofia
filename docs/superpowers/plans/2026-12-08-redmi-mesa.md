@@ -281,7 +281,7 @@ class Ojos(pantallaAncho: Float, pantallaAlto: Float, pxPorMm: Float, azar: Rand
 ```
 
 - [ ] **Step 1:** pruebas que fallan: a los 300 ms de pasar a `ATENTO` el ojo tiene al menos el 95 % de su alto final; diámetro tranquilo de 58 mm ± 1; `SIN_CEREBRO` es gris `#8A8F98`, `FALLO` ámbar `#FFB020` y el resto azul `#5FD0FF`; `SIN_MICROFONO` pone la barra roja; ningún ojo se sale de la pantalla con `mirar(±1, ±1)`; parpadea entre 3 y 7 s; la posición base se desplaza 2 px cada 60 s dentro de ±8 px; con la cámara en uso, siempre hay punto blanco.
-- [ ] **Step 2:** aspecto de cada gesto según la tabla del apartado 5 de `DISENO.md`. Cambios con amortiguación crítica de 120 ms. `VistaOjos` dibuja en `Canvas` a 30 imágenes por segundo con `Choreographer`, sin reservar memoria en cada imagen.
+- [ ] **Step 2:** aspecto de cada gesto según la tabla del apartado 5 de `docs/DISENO.md`. Cambios con amortiguación crítica de 120 ms. `VistaOjos` dibuja en `Canvas` a 30 imágenes por segundo con `Choreographer`, sin reservar memoria en cada imagen.
 - [ ] **Step 3:** Run, revisar los 11 gestos en una rejilla que se guarda como PNG desde la prueba, y Commit `feat: ojos`.
 
 ### Task 10: Mirarte a la cara

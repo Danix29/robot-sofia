@@ -4,8 +4,8 @@ Los archivos ya están hechos. Elige versión y envía a tu amigo **un solo arch
 
 | Versión | Archivo | Piezas | Plástico | Horas |
 |---|---|---|---|---|
-| Raspberry | [robot-raspberry.zip](impresion/robot-raspberry.zip) | 47 | unos 1.090 g | unas 83 |
-| Redmi A5 | [robot-redmi.zip](impresion/robot-redmi.zip) | 46 | unos 1.110 g | unas 81 |
+| Raspberry | [robot-raspberry.zip](../impresion/robot-raspberry.zip) | 47 | unos 1.090 g | unas 83 |
+| Redmi A5 | [robot-redmi.zip](../impresion/robot-redmi.zip) | 46 | unos 1.110 g | unas 81 |
 
 Dentro van los STL, dos imágenes y un `LEEME.txt` con los ajustes de cada pieza. La base es la misma. **Si quieres probar las dos cabezas en un solo robot**, basta con añadir la carpeta de la otra: unos 250 g más.
 

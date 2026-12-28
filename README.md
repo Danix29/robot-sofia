@@ -1,3 +1,5 @@
+<p align="center">🇪🇸 <b>Español</b> · <a href="README.en.md">🇬🇧 English</a></p>
+
 <div align="center">
 
 # 🤖 Robot Sofía
@@ -9,6 +11,7 @@
 [![ONNX Runtime](https://img.shields.io/badge/ONNX-WakeWord%20%2B%20VAD%20%2B%20Caras-005CED?style=for-the-badge)](#qué-hace-la-cabeza-redmi-a5)
 [![Impresión 3D](https://img.shields.io/badge/Hardware-Impresi%C3%B3n%203D-35E0A1?style=for-the-badge)](#hardware-y-despiece-3d)
 [![Privacidad](https://img.shields.io/badge/APIs%20de%20pago-0%20%E2%82%AC-FFB347?style=for-the-badge)](#por-qué-este-proyecto)
+[![Licencia MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 <br/>
 
@@ -169,7 +172,7 @@ flowchart LR
 | [`cad/`](cad) · [`planos/`](planos) | Modelos CAD paramétricos y renders/despieces. |
 | [`maquetas/`](maquetas) | Maquetas web interactivas (como [`maquetas/ojos.html`](maquetas/ojos.html)). |
 | [`herramientas/`](herramientas) | Scripts PowerShell para preparar JDK/SDK, copiar modelos ONNX, probar con cerebro simulado y publicar releases. |
-| [`DISENO.md`](DISENO.md) · [`PIEZAS.md`](PIEZAS.md) · [`BATERIA.md`](BATERIA.md) · [`REDMI.md`](REDMI.md) | Documentación técnica completa: arquitectura, lista de materiales, batería 2S (~34 €) y guía del Redmi. |
+| [`docs/DISENO.md`](docs/DISENO.md) · [`docs/PIEZAS.md`](docs/PIEZAS.md) · [`docs/BATERIA.md`](docs/BATERIA.md) · [`docs/REDMI.md`](docs/REDMI.md) | Documentación técnica completa: arquitectura, lista de materiales, batería 2S (~34 €) y guía del Redmi. |
 
 ---
 
@@ -210,6 +213,8 @@ cd android
 ---
 
 ## 📄 Licencias y agradecimientos
+
+El código y la documentación propia de este repositorio se distribuyen bajo la licencia **[MIT](LICENSE)**.
 
 Las pruebas en [`android/nucleo/src/test/resources/oro/`](android/nucleo/src/test/resources/oro) utilizan modelos y muestras de terceros bajo sus respectivas licencias:
 
